@@ -395,4 +395,119 @@ def test_adaptador_acessibilidade_no_motor(
 
         assert (
             resposta["descartes"].get(motivo_bloqueio, 0) > 0
+        )# Fluxo completo com base JSON simulada:
+# leitura -> validade -> adaptador -> seleção de rotas.
+
+@pytest.mark.parametrize(
+    "id_registro, data_consulta, motivo_bloqueio",
+    [
+        (
+            "TRECHO_SIMULADO_01",
+            "2026-11-30",
+            None,
+        ),
+        (
+            "TRECHO_SIMULADO_01",
+            "2026-12-07",
+            "acessibilidade_nao_confirmada",
+        ),
+        (
+            "TRECHO_SIMULADO_02",
+            "2026-11-30",
+            "acessibilidade_incompativel",
+        ),
+        (
+            "TRECHO_SIMULADO_03",
+            "2026-11-30",
+            "acessibilidade_nao_confirmada",
+        ),
+    ],
+    ids=[
+        "json_com_passagem_valida",
+        "json_com_informacao_vencida",
+        "json_com_barreira",
+        "json_sem_informacao",
+    ],
+)
+def test_base_json_no_motor(
+    rede_demo,
+    regras_demo,
+    id_registro,
+    data_consulta,
+    motivo_bloqueio,
+):
+    from datetime import date
+
+    from backend.src.acessibilidade_com_base import (
+        criar_verificador_com_base,
+    )
+    from backend.src.base_acessibilidade import (
+        carregar_base_acessibilidade,
+    )
+
+    caminho = (
+        Path(__file__).resolve().parents[2]
+        / "data"
+        / "acessibilidade_simulada.json"
+    )
+
+    base = carregar_base_acessibilidade(caminho)
+    base_original = copy.deepcopy(base)
+
+    trechos_consultados = []
+
+    def identificar_trecho(trecho):
+        """
+        Associação uniforme exclusiva deste teste.
+
+        Todos os trechos recebem a mesma condição simulada.
+        Não utilizar esta associação na aplicação real.
+        """
+        trechos_consultados.append(trecho.tipo)
+        return id_registro
+
+    verificar = criar_verificador_com_base(
+        base,
+        identificar_trecho,
+        date.fromisoformat(data_consulta),
+        permitir_simulada=True,
+    )
+
+    pedido = {
+        "origem": {"lat": O[0], "lon": O[1]},
+        "destino": {"lat": D1[0], "lon": D1[1]},
+        "partida": f"{data_consulta}T08:00:00",
+        "necessidades": {
+            "acessibilidade": ["sem_degraus"]
+        },
+    }
+
+    resposta = processar_pedido(
+        pedido,
+        rede_demo,
+        regras_demo,
+        verificar_acessibilidade=verificar,
+    )
+
+    # Garante que havia trechos e que a consulta foi executada.
+    assert len(trechos_consultados) > 0
+
+    # A avaliação não deve modificar os registros da base.
+    assert base == base_original
+
+    if motivo_bloqueio is None:
+        assert resposta["erro"] is None
+        assert 1 <= resposta["n_rotas"] <= 3
+
+        for rota in resposta["rotas"]:
+            assert rota["acessibilidade"] == ACESS_COMPATIVEL
+            assert rota["seguranca"]["exposicao"] is None
+
+    else:
+        assert resposta["n_rotas"] == 0
+        assert resposta["rotas"] == []
+        assert resposta["erro"]["codigo"] == "nenhuma_rota_atende"
+
+        assert (
+            resposta["descartes"].get(motivo_bloqueio, 0) > 0
         )

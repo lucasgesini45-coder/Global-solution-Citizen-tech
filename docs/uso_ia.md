@@ -372,4 +372,18 @@ mesmo quando outro trecho possui informação desconhecida.
 
 A base simulada exige permitir_simulada=True.
 As associações dos testes são fictícias e não representam
-trajetos reais. A API ainda não utiliza essa conexão.
+trajetos reais. A API ainda não utiliza essa conexão.### Teste do fluxo completo de acessibilidade com JSON
+
+A IA auxiliou na elaboração dos testes de integração.
+A equipe executou a verificação conjunta com sucesso:
+120 testes e 2 subtestes aprovados.
+
+O fluxo testado inclui leitura do JSON, verificação de validade,
+adaptador de acessibilidade e seleção de rotas.
+
+Foram avaliados quatro cenários simulados: passagem válida,
+informação vencida, barreira conhecida e informação ausente.
+
+Limitação: o teste atribui uma condição uniforme aos trechos.
+Não representa o mapeamento de trajetos reais e não conecta
+a API a uma fonte real de acessibilidade.
