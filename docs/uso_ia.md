@@ -386,4 +386,18 @@ informação vencida, barreira conhecida e informação ausente.
 
 Limitação: o teste atribui uma condição uniforme aos trechos.
 Não representa o mapeamento de trajetos reais e não conecta
-a API a uma fonte real de acessibilidade.
+a API a uma fonte real de acessibilidade.### Associação de trechos aos registros de acessibilidade
+
+A IA auxiliou na implementação da identificação dos trechos
+e dos testes. A equipe executou a verificação conjunta:
+129 testes e 2 subtestes aprovados.
+
+A associação considera tipo, origem, destino, geometria,
+operador, linha, viagem e paradas. Trechos sem identificação
+suficiente ou sem correspondência retornam None.
+Associações duplicadas são rejeitadas.
+
+Limitações: a correspondência é exata e depende de uma rede
+com identificadores consistentes. Identificar um trecho
+não comprova sua acessibilidade. A nova identificação ainda
+precisa ser testada em conjunto com a consulta à base.
