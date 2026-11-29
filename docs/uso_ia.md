@@ -401,3 +401,18 @@ Limitações: a correspondência é exata e depende de uma rede
 com identificadores consistentes. Identificar um trecho
 não comprova sua acessibilidade. A nova identificação ainda
 precisa ser testada em conjunto com a consulta à base.
+
+## Preparação dos testes para as próximas etapas - 28/11/2026
+
+A IA auxiliou na configuração da descoberta de testes em português,
+na inclusão de openpyxl, shapely e pyproj nas dependências e no ajuste
+do workflow para a branch raphael/seguranca-rotas e Python 3.13/3.14.
+
+Validação executada em ambiente virtual novo, Python 3.12.14:
+305 testes e 22 subtestes aprovados; scripts legados de acessibilidade
+e segurança aprovados; pip check sem incompatibilidades.
+Foi observado um aviso de depreciação de Starlette/httpx.
+
+As versões da matriz devem ser verificadas pelo GitHub Actions.
+Nenhuma regra de recomendação ou interface foi alterada nesta etapa.
+Instruções de execução: docs/executar_testes.md.
