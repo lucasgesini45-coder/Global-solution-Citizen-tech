@@ -140,8 +140,30 @@ class RotaRealPedido(BaseModel):
     priorizar_menos_caminhada: bool = False
 
 
+class AcessibilidadeNaoConfirmada(HTTPException):
+    """A fonte atual não permite atender à restrição sem degraus."""
+
+    def __init__(self):
+        super().__init__(
+            status_code=409,
+            detail=(
+                "Não foi possível confirmar um percurso sem degraus. "
+                "Ainda não temos informações verificadas sobre os acessos, "
+                "rampas e elevadores de todo o trajeto. "
+                "Nenhuma rota foi recomendada para essa necessidade."
+            ),
+            headers={"X-Codigo-Erro": "acessibilidade_nao_confirmada"},
+        )
+
+
 @router.post("/rotas/reais")
 def rota_real(pedido: RotaRealPedido):
+    # Transitous e o fallback ORS não têm uma fonte verificada conectada
+    # para todos os trechos. Não tratar uma preferência como comprovação.
+    # Fora do try: o fallback não pode contornar esta restrição.
+    if pedido.evitar_escadas:
+        raise AcessibilidadeNaoConfirmada()
+
     # Roteamento multimodal, com trajetos reais do provedor (sem linhas retas).
     # Import local evita importação circular com os utilitários HTTP deste módulo.
     from .transitous_api import consultar_transitous

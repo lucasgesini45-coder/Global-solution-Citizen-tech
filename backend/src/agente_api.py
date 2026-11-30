@@ -12,7 +12,9 @@ from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field
 
 from .core import carregar, responder
-from .enderecos_api import Coordenadas, RotaRealPedido, rota_real
+from .enderecos_api import (
+    AcessibilidadeNaoConfirmada, Coordenadas, RotaRealPedido, rota_real,
+)
 from .assistente.rotas_api import preparar_modelo
 from .assistente.previsao import prever
 
@@ -89,6 +91,14 @@ def conversar(body: ConversaEntrada):
                 priorizar_menos_caminhada=body.priorizar_menos_caminhada,
                 evitar_escadas=body.evitar_escadas,
             ))
+        except AcessibilidadeNaoConfirmada as exc:
+            return {
+                "resposta": str(exc.detail),
+                "origem_resposta": "acessibilidade_nao_confirmada",
+                "fontes": [], "sugestoes": [],
+                "aviso": "A necessidade de percurso sem degraus foi mantida.",
+                "rota": None,
+            }
         except HTTPException as exc:
             return {
                 "resposta": "Não encontrei um itinerário real para esses pontos e esse transporte. Experimente outro modal ou revise os endereços selecionados.",

@@ -416,3 +416,22 @@ Foi observado um aviso de depreciação de Starlette/httpx.
 As versões da matriz devem ser verificadas pelo GitHub Actions.
 Nenhuma regra de recomendação ou interface foi alterada nesta etapa.
 Instruções de execução: docs/executar_testes.md.
+
+## Restrição sem degraus no fluxo real - 29/11/2026
+
+A IA auxiliou na correção do endpoint de rotas reais, no tratamento pelo
+chat, na limpeza de resultados após mudança de preferências e nos testes.
+Enquanto não houver fonte verificada conectada para todo o percurso,
+evitar_escadas=True bloqueia a recomendação antes dos provedores, incluindo
+o fallback ORS. A consulta sem exigência mantém o aviso NAO_VERIFICADA.
+
+Foram adicionados 15 casos automatizados de contrato HTTP e chat.
+O conjunto específico de endereços, chat e novos testes passou (39 casos).
+A verificação TypeScript do frontend também passou.
+Após atualizar o teste antigo que aceitava a preferência sem confirmação,
+a suíte completa passou: 320 testes e 22 subtestes em Python 3.12.14.
+Permaneceu o aviso já conhecido de depreciação Starlette/httpx.
+
+Limitações: não foi integrada uma base real de acessibilidade nem foi
+certificada a interface com leitores de tela. A verificação manual está
+descrita em docs/rotas_reais_sem_degraus.md. Não há cálculo novo de segurança.

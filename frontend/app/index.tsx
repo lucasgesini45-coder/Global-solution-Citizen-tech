@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet,
  Text as RNText, TextInput, View, Platform, useWindowDimensions } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
@@ -101,6 +101,13 @@ export default function Home(){
  const [menosCaminhada,setMenosCaminhada]=useState(false);
  const [mostrarLaboratorio,setMostrarLaboratorio]=useState(false);
  const [mostrarDetalhes,setMostrarDetalhes]=useState(false);
+ const versaoPreferencias=useRef(0);
+ function mudarPreferencia(tipo:"escadas"|"caminhada"){
+   versaoPreferencias.current+=1;
+   setResultado(null);setErro("");
+   if(tipo==="escadas")setEvitarEscadas(x=>!x);
+   else setMenosCaminhada(x=>!x);
+ }
 
  const pontos=[origemGeo?{...origemGeo,tipo:"origem"}:null,destinoGeo?{...destinoGeo,tipo:"destino"}:null].filter((p):p is Endereco & {tipo:string}=>p!==null);
  const lat=origemGeo?.lat||destinoGeo?.lat||-23.55,lon=origemGeo?.lon||destinoGeo?.lon||-46.63;
@@ -128,6 +135,7 @@ export default function Home(){
    finally{setLocalizando(false);}
  }
  async function planejar(){
+   const versao=versaoPreferencias.current;
    setErro("");setResultado(null);
    if(!origemGeo || !destinoGeo){setErro("Selecione um endereço sugerido nos dois campos para calcular a rota.");return;}
    setCarregando(true);
@@ -137,9 +145,10 @@ export default function Home(){
        evitar_escadas:evitarEscadas,priorizar_menos_caminhada:menosCaminhada,
      })});
      const data=await r.json().catch(()=>({}));
+     if(versao!==versaoPreferencias.current)return;
      if(!r.ok)throw new Error(data.detail||"Serviço de rotas indisponível.");
      setResultado(data);
-   }catch(e){setErro(e instanceof Error?e.message:"Não foi possível calcular a rota.");}
+   }catch(e){if(versao===versaoPreferencias.current)setErro(e instanceof Error?e.message:"Não foi possível calcular a rota.");}
    finally{setCarregando(false);}
  }
  async function executarDemo(){
@@ -162,6 +171,7 @@ export default function Home(){
    finally{setDemoCarregando(false);}
  }
  async function perguntar(pergunta=chatTexto){
+   const versao=versaoPreferencias.current;
    const texto=pergunta.trim();
    if(!texto || chatCarregando)return;
    setChatTexto("");
@@ -181,6 +191,10 @@ export default function Home(){
        }),
      });
      const data=(await r.json().catch(()=>({}))) as Consulta & {detail?:string};
+     if(versao!==versaoPreferencias.current){
+       setChat(c=>[...c,{autor:"agente",texto:"As preferências mudaram durante a consulta. Faça uma nova busca com as opções atuais."}]);
+       return;
+     }
      if(!r.ok){
        const detail=typeof data.detail==="string"?data.detail:"Não foi possível acessar o agente.";
        throw new Error(detail);
@@ -246,22 +260,22 @@ export default function Home(){
            </View>
            <View style={{marginTop:15,gap:9}}>
              <Text style={{fontSize:12,fontWeight:"600",color:"#445b74"}}>Preferências de mobilidade</Text>
-             <Pressable onPress={()=>setMenosCaminhada(x=>!x)} accessibilityRole="checkbox" accessibilityState={{checked:menosCaminhada}} style={{flexDirection:"row",alignItems:"center",gap:9,minHeight:35}}>
+             <Pressable onPress={()=>mudarPreferencia("caminhada")} accessibilityRole="checkbox" accessibilityState={{checked:menosCaminhada}} style={{flexDirection:"row",alignItems:"center",gap:9,minHeight:48}}>
                <Icone name={menosCaminhada?"checkbox":"square-outline"} size={20} color="#0069d2"/>
                <Text style={{color:"#425a73",fontSize:12}}>Priorizar menos caminhada</Text>
              </Pressable>
-             <Pressable onPress={()=>setEvitarEscadas(x=>!x)} accessibilityRole="checkbox" accessibilityState={{checked:evitarEscadas}} style={{flexDirection:"row",alignItems:"center",gap:9,minHeight:35}}>
+             <Pressable onPress={()=>mudarPreferencia("escadas")} accessibilityRole="checkbox" accessibilityState={{checked:evitarEscadas}} style={{flexDirection:"row",alignItems:"center",gap:9,minHeight:48}}>
                <Icone name={evitarEscadas?"checkbox":"square-outline"} size={20} color="#0069d2"/>
                <Text style={{color:"#425a73",fontSize:12}}>Preciso de percurso sem escadas</Text>
              </Pressable>
-             {evitarEscadas&&<Text style={{color:"#855f2f",fontSize:11,lineHeight:16}}>Ainda não há confirmação de rampas ou elevadores nesta rota. A preferência não garante acessibilidade.</Text>}
+             {evitarEscadas&&<Text accessibilityLiveRegion="polite" style={{color:"#855f2f",fontSize:13,lineHeight:19}}>Só podemos recomendar um percurso sem degraus quando seus acessos estiverem confirmados. Esses dados ainda não estão disponíveis para as rotas reais.</Text>}
            </View>
            <Pressable onPress={planejar} disabled={carregando} style={v.searchButton} accessibilityRole="button">
              {carregando?<ActivityIndicator color="#fff" size="small"/>:<Icone name="navigate-outline" size={18} color="#fff"/>}
              <Text style={v.searchButtonText}>{carregando?"Calculando...":"Encontrar trajeto"}</Text>
              <Icone name="arrow-forward-outline" size={18} color="#fff"/>
            </Pressable>
-           {!!erro&&<View style={v.warning}><Icone name="information-circle-outline" size={17} color="#94602c"/><Text style={v.warningText}>{erro}</Text></View>}
+           {!!erro&&<View style={v.warning}><Icone name="information-circle-outline" size={17} color="#94602c"/><Text accessibilityRole="alert" accessibilityLiveRegion="polite" style={v.warningText}>{erro}</Text></View>}
          </View>
 
        </View>
