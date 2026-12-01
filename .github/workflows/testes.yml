@@ -45,3 +45,27 @@ jobs:
         run: |
           npm ci
           npx tsc --noEmit
+
+  interface:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Instalar dependencias frontend
+        working-directory: frontend
+        run: npm ci
+      - name: Instalar navegador de teste
+        working-directory: frontend
+        run: npx playwright install --with-deps chromium
+      - name: Testar interface web em desktop e celular
+        working-directory: frontend
+        run: npm run test:interface
+      - name: Guardar evidencias de falha
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: interface-falhas
+          path: frontend/test-results/
+          retention-days: 7

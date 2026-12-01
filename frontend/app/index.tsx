@@ -109,6 +109,19 @@ export default function Home(){
    else setMenosCaminhada(x=>!x);
  }
 
+ // React Native Web trata Espaço apenas em elementos com papel de botão.
+ // As preferências usam checkbox; preservamos Enter e o toque do Pressable.
+ function tecladoPreferencia(tipo:"escadas"|"caminhada"){
+   return Platform.OS==="web"?{
+     onKeyDown:(event:React.KeyboardEvent<HTMLElement>)=>{
+       if(event.key===" "){
+         event.preventDefault();
+         if(!event.repeat)mudarPreferencia(tipo);
+       }
+     },
+   }:{};
+ }
+
  const pontos=[origemGeo?{...origemGeo,tipo:"origem"}:null,destinoGeo?{...destinoGeo,tipo:"destino"}:null].filter((p):p is Endereco & {tipo:string}=>p!==null);
  const lat=origemGeo?.lat||destinoGeo?.lat||-23.55,lon=origemGeo?.lon||destinoGeo?.lon||-46.63;
  const bbox=[lon-.06,lat-.06,lon+.06,lat+.06].join("%2C");
@@ -260,11 +273,11 @@ export default function Home(){
            </View>
            <View style={{marginTop:15,gap:9}}>
              <Text style={{fontSize:12,fontWeight:"600",color:"#445b74"}}>Preferências de mobilidade</Text>
-             <Pressable onPress={()=>mudarPreferencia("caminhada")} accessibilityRole="checkbox" accessibilityState={{checked:menosCaminhada}} style={{flexDirection:"row",alignItems:"center",gap:9,minHeight:48}}>
+             <Pressable {...tecladoPreferencia("caminhada")} onPress={()=>mudarPreferencia("caminhada")} accessibilityRole="checkbox" accessibilityState={{checked:menosCaminhada}} aria-checked={menosCaminhada} accessibilityLabel="Priorizar menos caminhada" style={{flexDirection:"row",alignItems:"center",gap:9,minHeight:48}}>
                <Icone name={menosCaminhada?"checkbox":"square-outline"} size={20} color="#0069d2"/>
                <Text style={{color:"#425a73",fontSize:12}}>Priorizar menos caminhada</Text>
              </Pressable>
-             <Pressable onPress={()=>mudarPreferencia("escadas")} accessibilityRole="checkbox" accessibilityState={{checked:evitarEscadas}} style={{flexDirection:"row",alignItems:"center",gap:9,minHeight:48}}>
+             <Pressable {...tecladoPreferencia("escadas")} onPress={()=>mudarPreferencia("escadas")} accessibilityRole="checkbox" accessibilityState={{checked:evitarEscadas}} aria-checked={evitarEscadas} accessibilityLabel="Preciso de percurso sem escadas" style={{flexDirection:"row",alignItems:"center",gap:9,minHeight:48}}>
                <Icone name={evitarEscadas?"checkbox":"square-outline"} size={20} color="#0069d2"/>
                <Text style={{color:"#425a73",fontSize:12}}>Preciso de percurso sem escadas</Text>
              </Pressable>
@@ -375,7 +388,7 @@ export default function Home(){
        </View>
        <View style={v.suggestions}>{sugestoesChat.map(t=><Pressable key={t} style={v.suggestion} onPress={()=>perguntar(t)}><Text style={v.suggestionText}>{t}</Text></Pressable>)}</View>
        <ScrollView style={v.chatHistory} nestedScrollEnabled><View style={{gap:10}}>{chat.length===0?<Text style={v.chatEmpty}>Pergunte sobre mobilidade ou peça um trajeto. Para calcular uma viagem, selecione origem e destino no planejador.</Text>:chat.map((m,i)=><View key={i} style={[v.chatBubble,m.autor==="pessoa"?v.chatBubbleUser:v.chatBubbleAi]}><Text style={[v.chatBubbleText,m.autor==="pessoa"&&{color:"#fff"}]}>{m.texto}</Text>{!!m.fonte&&<Text style={v.chatSource}>{m.fonte}</Text>}{!!m.aviso&&<Text style={v.chatSource}>{m.aviso}</Text>}{!!m.sugestoes?.length&&<View style={{flexDirection:"row",gap:6,flexWrap:"wrap",marginTop:8}}>{m.sugestoes.map((s,j)=><Pressable key={j} onPress={()=>perguntar(s)} style={v.suggestion}><Text style={v.suggestionText}>{s}</Text></Pressable>)}</View>}</View>)}</View></ScrollView>
-       <View style={v.chatInput}><TextInput accessibilityLabel="Pergunta para o agente de IA" value={chatTexto} onChangeText={setChatTexto} placeholder="Escreva sua pergunta..." placeholderTextColor="#9baec2" onSubmitEditing={()=>perguntar()} returnKeyType="send" style={v.chatField}/><Pressable style={v.chatSend} onPress={()=>perguntar()} accessibilityLabel="Enviar pergunta">{chatCarregando?<ActivityIndicator color="#fff"/>:<Icone name="send" size={18} color="#fff"/>}</Pressable></View>
+       <View style={v.chatInput}><TextInput accessibilityLabel="Pergunta para o agente de IA" value={chatTexto} onChangeText={setChatTexto} placeholder="Escreva sua pergunta..." placeholderTextColor="#9baec2" onSubmitEditing={()=>perguntar()} returnKeyType="send" style={v.chatField}/><Pressable style={v.chatSend} onPress={()=>perguntar()} accessibilityRole="button" accessibilityLabel="Enviar pergunta">{chatCarregando?<ActivityIndicator color="#fff"/>:<Icone name="send" size={18} color="#fff"/>}</Pressable></View>
        <Text style={v.assistantFootnote}>As rotas são consultadas em dados externos; respostas sobre o aplicativo podem vir de uma base acadêmica. Confirme tarifas, acessibilidade e direitos em fontes oficiais.</Text>
      </View>
 

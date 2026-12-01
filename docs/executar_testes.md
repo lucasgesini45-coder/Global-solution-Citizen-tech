@@ -42,3 +42,29 @@ Em ambiente virtual novo com Python 3.12.14:
 A execução local não certifica as versões 3.13/3.14: a matriz no GitHub
 deve confirmar esses ambientes. Esta etapa prepara a validação técnica;
 não implementa interface universal nem comprova acessibilidade física.
+
+## Testes da interface web
+
+Na pasta frontend:
+
+```bash
+npm ci
+npx playwright install chromium
+npx tsc --noEmit
+npm run test:interface
+```
+
+O Playwright inicia o Expo Web na porta 8082 e testa seis cenários em duas
+dimensões de tela (desktop e celular web). Não é necessário iniciar a API:
+endereços, rotas e chat são simulados, assim como o renderizador MapLibre.
+O componente React do mapa permanece em execução para verificar a limpeza
+das geometrias. Estes testes não validam os provedores externos ou os tiles.
+
+Os cenários verificam o bloqueio sem retirar a necessidade, a limpeza do
+mapa, respostas atrasadas da busca e do chat, o estado acessível das
+preferências e a ativação por teclado. O workflow executa essa suíte em um
+job separado e guarda os rastros de falha por sete dias.
+
+O teste em tamanho de celular é uma simulação no Chromium, não um teste
+nativo Android/iOS. Continuam necessárias avaliações com VoiceOver,
+TalkBack e pessoas com diferentes necessidades de acesso.

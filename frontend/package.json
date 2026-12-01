@@ -7,7 +7,8 @@
     "start": "expo start",
     "web": "expo start --web",
     "android": "expo start --android",
-    "ios": "expo start --ios"
+    "ios": "expo start --ios",
+    "test:interface": "playwright test"
   },
   "dependencies": {
     "@expo/vector-icons": "^15.0.0",
@@ -24,7 +25,8 @@
     "react-native-webview": "13.15.0"
   },
   "devDependencies": {
-    "typescript": "~5.9.2",
-    "@types/react": "~19.1.10"
+    "@playwright/test": "1.56.1",
+    "@types/react": "~19.1.10",
+    "typescript": "~5.9.2"
   }
 }

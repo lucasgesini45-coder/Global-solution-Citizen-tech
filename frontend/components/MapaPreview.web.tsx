@@ -65,7 +65,7 @@ export default function MapaPreview({pontos=[],height=365,trajeto=[],trechos=[],
  const [pronto,setPronto]=useState(false);
  const marcas=pontos.filter(p=>Number.isFinite(p.lat)&&Number.isFinite(p.lon));
  const marcadores=JSON.stringify(marcas.map(p=>({lat:p.lat,lon:p.lon,nome:p.nome,tipo:p.tipo})));
- const linhas=JSON.stringify(trechos.length?trechos:[{modal:"WALK",trajeto}]);
+ const linhas=JSON.stringify(trechos.length?trechos:trajeto.length?[{modal:"WALK",trajeto}]:[]);
 
  useEffect(()=>{
    let active=true;

@@ -1,0 +1,150 @@
+import { expect, test, Page } from '@playwright/test';
+
+// Somente contratos simulados. Não consultar provedores reais em testes de UI.
+const aviso = 'Não foi possível confirmar um percurso sem degraus. Nenhuma rota foi recomendada para essa necessidade.';
+const rota = {
+  tipo: 'rota_real', fonte: 'Provedor simulado', tempo_min: 15,
+  distancia_m: 1000, tarifa_centavos: 0, modal: 'ape',
+  seguranca: { status: 'nao_verificada' }, aviso: 'Cenário simulado',
+  acessibilidade: { status: 'NAO_VERIFICADA', aviso: 'Sem comprovação de acesso.' },
+  trajeto: [[-23.55, -46.63], [-23.56, -46.64]],
+  trechos: [{ modal: 'WALK', de: 'Origem teste', para: 'Destino teste', tempo_min: 15,
+    trajeto: [[-23.55, -46.63], [-23.56, -46.64]] }],
+};
+
+async function preparar(page: Page) {
+  // Substitui apenas o renderizador externo, preservando MapaPreview e seus efeitos.
+  await page.addInitScript(() => {
+    const fontes: Record<string, { data: any; setData: (d: any) => void }> = {};
+    class MapFake {
+      on(evento: string, fn: () => void) { if (evento === 'load') setTimeout(fn, 0); }
+      off() {} addControl() {} resize() {} remove() {} fitBounds() {} jumpTo() {}
+      loaded() { return true; } isStyleLoaded() { return true; }
+      getLayer() { return true; } addLayer() {}
+      getSource(id: string) { return fontes[id]; }
+      addSource(id: string, source: { data: any }) {
+        fontes[id] = { data: source.data, setData(d: any) { this.data = d; } };
+      }
+    }
+    class MarkerFake { setLngLat() { return this; } setPopup() { return this; } addTo() { return this; } remove() {} }
+    class PopupFake { setText() { return this; } }
+    class BoundsFake { extend() { return this; } isEmpty() { return false; } getCenter() { return [0, 0]; } }
+    (window as any).__fontesMapa = fontes;
+    (window as any).maplibregl = {
+      Map: MapFake, Marker: MarkerFake, Popup: PopupFake,
+      NavigationControl: class {}, LngLatBounds: BoundsFake,
+    };
+  });
+  await page.route('**/*', async route => {
+    const url = new URL(route.request().url());
+    if (url.pathname === '/enderecos/sugestoes') {
+      const origem = url.searchParams.get('q')?.includes('Origem');
+      await route.fulfill({ json: { resultados: [{ nome: origem ? 'Origem teste' : 'Destino teste',
+        lat: origem ? -23.55 : -23.56, lon: origem ? -46.63 : -46.64, fonte: 'Simulada' }] } });
+    } else if (url.port === '8082') await route.continue();
+    else await route.abort();
+  });
+  await page.goto('/');
+  await expect(page.getByText(/O itinerário foi calculado, mas o provedor/)).toHaveCount(0);
+  await page.getByRole('textbox', { name: 'ORIGEM', exact: true }).fill('Origem');
+  await page.getByRole('button', { name: 'Selecionar Origem teste', exact: true }).click();
+  await page.getByRole('textbox', { name: 'DESTINO', exact: true }).fill('Destino');
+  await page.getByRole('button', { name: 'Selecionar Destino teste', exact: true }).click();
+}
+
+const opcao = (page: Page) => page.getByRole('checkbox', { name: /Preciso de percurso sem escadas/ });
+const buscar = (page: Page) => page.getByRole('button', { name: /Encontrar trajeto/ });
+const pontosMapa = (page: Page) => page.evaluate(() =>
+  Object.values((window as any).__fontesMapa).flatMap((s: any) => s.data.features)
+    .filter((f: any) => f.geometry.type === 'LineString').length);
+
+test('limpa o trajeto e mostra bloqueio sem retirar a necessidade', async ({ page }) => {
+  await preparar(page);
+  await page.route('**/rotas/reais', async route => {
+    const exigencia = route.request().postDataJSON().evitar_escadas;
+    await route.fulfill(exigencia ? { status: 409, json: { detail: aviso } } : { json: rota });
+  });
+  await buscar(page).click();
+  await expect(page.getByText('1 itinerário', { exact: true })).toBeVisible();
+  await expect.poll(() => pontosMapa(page)).toBe(1);
+  await expect(page.getByText(/Acessibilidade não verificada:/)).toBeVisible();
+  await opcao(page).click();
+  await expect(page.getByText('1 itinerário', { exact: true })).toHaveCount(0);
+  await expect.poll(() => pontosMapa(page)).toBe(0);
+  await expect(page.getByText(/O itinerário foi calculado, mas o provedor/)).toHaveCount(0);
+  await buscar(page).click();
+  await expect(page.getByRole('alert')).toHaveText(aviso);
+  await expect(opcao(page)).toBeChecked();
+  await expect(page.getByText('1 itinerário', { exact: true })).toHaveCount(0);
+  await page.screenshot({ path: `test-results/bloqueio-${test.info().project.name}.png`, fullPage: true });
+});
+
+for (const voltar of [false, true]) {
+  test(`descarta resposta atrasada após mudar preferência (voltar=${voltar})`, async ({ page }) => {
+    await preparar(page);
+    let liberar!: () => void;
+    const espera = new Promise<void>(resolve => { liberar = resolve; });
+    await page.route('**/rotas/reais', async route => { await espera; await route.fulfill({ json: rota }); });
+    const solicitacao = page.waitForRequest('**/rotas/reais');
+    await buscar(page).click(); await solicitacao;
+    await opcao(page).click();
+    if (voltar) await opcao(page).click();
+    const resposta = page.waitForResponse('**/rotas/reais');
+    liberar(); await resposta;
+    await expect(buscar(page)).toBeVisible();
+    await expect(page.getByText('1 itinerário', { exact: true })).toHaveCount(0);
+    await expect.poll(() => pontosMapa(page)).toBe(0);
+  await expect(page.getByText(/O itinerário foi calculado, mas o provedor/)).toHaveCount(0);
+  });
+}
+
+test('chat preserva a necessidade e não apresenta uma rota', async ({ page }) => {
+  await preparar(page);
+  await opcao(page).click();
+  await page.route('**/agente/conversar', async route => {
+    expect(route.request().postDataJSON().evitar_escadas).toBe(true);
+    await route.fulfill({ json: { resposta: aviso, origem_resposta: 'acessibilidade_nao_confirmada',
+      fontes: [], sugestoes: [], aviso: 'A necessidade de percurso sem degraus foi mantida.', rota: null } });
+  });
+  await page.getByRole('textbox', { name: 'Pergunta para o agente de IA' }).fill('Como chegar ao destino?');
+  await page.getByLabel('Enviar pergunta', { exact: true }).click();
+  await expect(page.getByText(aviso, { exact: true })).toBeVisible();
+  await expect(opcao(page)).toBeChecked();
+  await expect(page.getByText('1 itinerário', { exact: true })).toHaveCount(0);
+});
+
+test('preferências expõem seu estado e respondem ao teclado', async ({ page }) => {
+  await preparar(page);
+  for (const checkbox of [
+    opcao(page),
+    page.getByRole('checkbox', { name: 'Priorizar menos caminhada', exact: true }),
+  ]) {
+    await expect(checkbox).not.toBeChecked();
+    await checkbox.focus();
+    await expect(checkbox).toBeFocused();
+    await page.keyboard.press('Space');
+    await expect(checkbox).toBeChecked();
+    await page.keyboard.press('Space');
+    await expect(checkbox).not.toBeChecked();
+  }
+});
+
+test('descarta rota atrasada do chat após mudar necessidade', async ({ page }) => {
+  await preparar(page);
+  let liberar!: () => void;
+  const espera = new Promise<void>(resolve => { liberar = resolve; });
+  await page.route('**/agente/conversar', async route => {
+    await espera;
+    await route.fulfill({ json: { resposta: 'Rota antiga', fontes: [], sugestoes: [], rota } });
+  });
+  await page.getByRole('textbox', { name: 'Pergunta para o agente de IA' }).fill('Como chegar?');
+  const solicitacao = page.waitForRequest('**/agente/conversar');
+  await page.getByRole('button', { name: 'Enviar pergunta', exact: true }).click();
+  await solicitacao;
+  await opcao(page).click();
+  liberar();
+  await expect(page.getByText('As preferências mudaram durante a consulta. Faça uma nova busca com as opções atuais.')).toBeVisible();
+  await expect(page.getByText('Rota antiga', { exact: true })).toHaveCount(0);
+  await expect(page.getByText('1 itinerário', { exact: true })).toHaveCount(0);
+  await expect.poll(() => pontosMapa(page)).toBe(0);
+});

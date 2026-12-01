@@ -33,3 +33,7 @@ backend/data/citizen.db
 backend/data/citizen.db-wal
 backend/data/citizen.db-shm
 backend/data/gtfs/
+
+# Resultados locais dos testes de navegador
+frontend/test-results/
+frontend/playwright-report/

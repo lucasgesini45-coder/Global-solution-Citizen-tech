@@ -435,3 +435,23 @@ Permaneceu o aviso já conhecido de depreciação Starlette/httpx.
 Limitações: não foi integrada uma base real de acessibilidade nem foi
 certificada a interface com leitores de tela. A verificação manual está
 descrita em docs/rotas_reais_sem_degraus.md. Não há cálculo novo de segurança.
+
+## Interface web: preferências e mapa — 30/11/2026
+
+A IA auxiliou na criação de testes Playwright e na correção de três
+problemas observados: ausência de aria-checked nas preferências web,
+tecla Espaço sem alternar os checkboxes e aviso de percurso inválido no
+mapa vazio. Foram acrescentados rótulos explícitos nas preferências e
+papel de botão no envio do chat. A lógica nativa de toque foi preservada.
+
+Validação local: TypeScript sem erros e 12 testes Playwright aprovados
+(6 cenários em desktop e celular web, Chromium 141). Cobrem bloqueio sem
+retirar a necessidade, limpeza de geometria, resposta antiga da busca
+inclusive após desmarcar novamente, resposta antiga do chat e teclado.
+A suíte foi incluída em um job separado do GitHub Actions.
+
+Limitações: respostas da API e renderizador MapLibre simulados; não se
+testaram provedores reais, tiles, Safari, aplicativos nativos, VoiceOver
+ou TalkBack. Os testes verificam atributos acessíveis, mas não certificam
+acessibilidade universal. Nenhuma pontuação de segurança foi criada.
+O relatório de importação SPTrans não foi alterado.
