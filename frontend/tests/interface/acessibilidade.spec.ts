@@ -148,3 +148,48 @@ test('descarta rota atrasada do chat após mudar necessidade', async ({ page }) 
   await expect(page.getByText('1 itinerário', { exact: true })).toHaveCount(0);
   await expect.poll(() => pontosMapa(page)).toBe(0);
 });
+
+test('Tab destaca controles e teclado atualiza seleção e expansão', async ({ page }) => {
+  await preparar(page);
+  await page.getByRole('textbox', { name: 'ORIGEM', exact: true }).focus();
+  await page.keyboard.press('Tab');
+  const localizar = page.getByRole('button', { name: 'Usar minha localização', exact: true });
+  await expect(localizar).toBeFocused();
+  await expect(localizar).toHaveCSS('outline-style', 'solid');
+  await expect(localizar).toHaveCSS('outline-width', '3px');
+  await page.keyboard.press('Tab');
+  const inverter = page.getByRole('button', { name: 'Inverter origem e destino', exact: true });
+  await expect(inverter).toBeFocused();
+  await page.keyboard.press('Space');
+  await expect(page.getByRole('textbox', { name: 'ORIGEM', exact: true })).toHaveValue('Destino teste');
+  await expect(page.getByRole('textbox', { name: 'DESTINO', exact: true })).toHaveValue('Origem teste');
+  const todos = page.getByRole('button', { name: 'Todos os transportes', exact: true });
+  const onibus = page.getByRole('button', { name: 'Ônibus', exact: true });
+  await expect(todos).toHaveAttribute('aria-pressed', 'true');
+  await onibus.focus();
+  await page.keyboard.press('Enter');
+  await expect(onibus).toHaveAttribute('aria-pressed', 'true');
+  await expect(todos).toHaveAttribute('aria-pressed', 'false');
+  const laboratorio = page.getByRole('button', { name: 'Laboratório acadêmico de rotas e tarifas', exact: true });
+  await expect(laboratorio).toHaveAttribute('aria-expanded', 'false');
+  await laboratorio.focus();
+  await page.keyboard.press('Space');
+  await expect(laboratorio).toHaveAttribute('aria-expanded', 'true');
+  await expect(page.getByRole('button', { name: 'Executar simulação', exact: true })).toBeVisible();
+  await page.keyboard.press('Space');
+  await expect(laboratorio).toHaveAttribute('aria-expanded', 'false');
+});
+
+test('sugestão do chat funciona como botão pelo teclado', async ({ page }) => {
+  await preparar(page);
+  await page.route('**/agente/conversar', async route => {
+    expect(route.request().postDataJSON().pergunta).toBe('Quais são meus direitos?');
+    await route.fulfill({ json: { resposta: 'Resposta simulada para o teste de teclado.',
+      fontes: [], sugestoes: [], rota: null } });
+  });
+  const sugestao = page.getByRole('button', { name: 'Quais são meus direitos?', exact: true });
+  await sugestao.focus();
+  await expect(sugestao).toHaveCSS('outline-style', 'solid');
+  await page.keyboard.press('Space');
+  await expect(page.getByText('Resposta simulada para o teste de teclado.', { exact: true })).toBeVisible();
+});

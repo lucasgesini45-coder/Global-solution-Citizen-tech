@@ -54,7 +54,7 @@ npx tsc --noEmit
 npm run test:interface
 ```
 
-O Playwright inicia o Expo Web na porta 8082 e testa seis cenários em duas
+O Playwright inicia o Expo Web na porta 8082 e testa oito cenários em duas
 dimensões de tela (desktop e celular web). Não é necessário iniciar a API:
 endereços, rotas e chat são simulados, assim como o renderizador MapLibre.
 O componente React do mapa permanece em execução para verificar a limpeza
@@ -68,3 +68,5 @@ job separado e guarda os rastros de falha por sete dias.
 O teste em tamanho de celular é uma simulação no Chromium, não um teste
 nativo Android/iOS. Continuam necessárias avaliações com VoiceOver,
 TalkBack e pessoas com diferentes necessidades de acesso.
+
+Roteiro de avaliação no Mac: [teclado e VoiceOver](validacao_teclado_voiceover.md).

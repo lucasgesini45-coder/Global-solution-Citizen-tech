@@ -455,3 +455,26 @@ testaram provedores reais, tiles, Safari, aplicativos nativos, VoiceOver
 ou TalkBack. Os testes verificam atributos acessíveis, mas não certificam
 acessibilidade universal. Nenhuma pontuação de segurança foi criada.
 O relatório de importação SPTrans não foi alterado.
+
+## Preparação da avaliação por teclado e VoiceOver — 03/12/2026
+
+A IA revisou os controles da tela principal. Foi criado um componente
+Pressable com papel padrão de botão e contorno de foco no navegador,
+preservando papéis explícitos, estilos e eventos dos controles.
+Localização, inversão e sugestões do chat passam a expor papel de botão.
+Transportes expõem aria-pressed; os painéis expõem aria-expanded.
+Ícones decorativos ficam fora dos nomes acessíveis. Localização e envio
+do chat são desabilitados enquanto a respectiva solicitação está ativa.
+
+Validação: TypeScript aprovado; 16 testes Playwright passaram em Chromium
+(8 cenários por tamanho de tela). Os novos casos exercitam Tab, foco,
+inversão por Espaço, seleção por Enter, expansão/recolhimento e envio de
+sugestão do chat por Espaço. API e renderizador de mapa são simulados.
+O backend não foi modificado nesta etapa.
+
+O roteiro docs/validacao_teclado_voiceover.md foi preparado com referência
+aos comandos oficiais da Apple. A execução manual com Safari/VoiceOver
+continua pendente. Não se certificaram contraste, zoom, todos os campos,
+aplicativos nativos ou acessibilidade universal. Os 12 casos anteriores
+foram aprovados pelo usuário no Mac em duas execuções separadas; a causa
+das falhas intermitentes anteriores não foi reproduzida nem confirmada.
