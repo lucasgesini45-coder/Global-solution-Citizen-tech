@@ -497,3 +497,10 @@ Validação: teste real com apenas “Mairinque” retornou “Rua Mairinque, Vi
 A IA apoiou a conexão entre identificação exata, consulta temporal e avaliação de passagem sem degraus no módulo cobertura_acessibilidade.py. O relatório preserva fonte e validade e distingue identificação insuficiente, falta de associação, registro ausente, informação ausente, futura ou vencida, passagem e barreira informadas. Foi criado um comando de demonstração com quatro trechos fictícios, data explícita e uso operacional sempre desautorizado.
 
 Validação: 20 novos testes com 8 subtestes; conjunto relacionado com 38 testes aprovado; suíte completa com 367 testes e 30 subtestes aprovada, mantendo o aviso conhecido Starlette/httpx. Demonstrações em 04 e 05/12/2026 verificaram barreira válida e vencimento. Não foram modificados frontend, rotas reais ou políticas de bloqueio. Base real, vistoria de acessos, atualização automática e pontuação criminal continuam pendentes. Instruções em docs/cobertura_acessibilidade.md.
+
+
+### Formulário local e triagem de evidências — 04/12/2026
+
+A IA auxiliou na criação de coleta_acessibilidade.py, do comando preparar_coleta_acessibilidade.py e do guia de preenchimento. O formulário é criado vazio em Downloads, sem sobrescrever arquivos. A triagem exige campos, fonte, escopo, datas, responsáveis e justificativa da validade; identifica incompletude, vencimento, datas futuras e conflitos de condições vigentes por ID de trecho. Nenhum registro, mesmo completo, é aprovado para uso operacional.
+
+Validação: 22 novos testes passaram; suíte completa com 389 testes e 30 subtestes aprovada, preservando o aviso Starlette/httpx. Criação/validação do formulário foi testada com diretórios temporários e dados fictícios. Não houve coleta real nem validação de fontes, autorização de revisores ou ligação ao roteamento. O leitor SIMULADA e o bloqueio de rotas sem degraus permanecem. Instruções: docs/coleta_evidencias_acessibilidade.md.

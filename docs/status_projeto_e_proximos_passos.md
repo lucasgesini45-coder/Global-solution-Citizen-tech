@@ -125,3 +125,10 @@ Atribuição proposta; os nomes e prazos devem ser acordados pelo grupo.
 O relatório de importação SPTrans existente registra um **arquivo de teste com validade expirada**. Não deve ser apresentado como evidência de uma base operacional atualizada.
 
 Documento elaborado com auxílio de IA, conferindo os arquivos da branch e os resultados registrados nesta sessão. Nesta atualização não foram executados novos testes nem alterado o comportamento do aplicativo.
+
+
+## Complemento: preparação da coleta — 04/12/2026
+
+Disponíveis formulário local vazio e triagem de evidências com campos pendentes, datas e conflitos entre fontes. Registros completos permanecem PENDENTE_REVISAO e nunca autorizam uma rota real. A criação usa Downloads e não sobrescreve arquivos. [Guia de coleta](coleta_evidencias_acessibilidade.md).
+
+Última validação desta etapa: 389 testes e 30 subtestes do backend aprovados. Nenhuma nova validação de interface ou coleta física realizada. Revisão humana rastreável, vinculação ao trecho e integração operacional continuam pendentes.
