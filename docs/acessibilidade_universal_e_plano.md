@@ -1,6 +1,7 @@
 # Acessibilidade universal do aplicativo e plano de conclusão
 
-Data: 28/11/2026
+Data do plano original: 28/11/2026
+Atualização de situação: 04/12/2026 — [entregas, pendências e prioridades](status_projeto_e_proximos_passos.md)
 Branch de trabalho: raphael/seguranca-rotas
 Status: requisitos e plano de implementação. Este documento não certifica conformidade nem indica que os recursos abaixo já estejam implementados.
 
@@ -12,7 +13,7 @@ A acessibilidade é transversal: inclui tanto as condições físicas do trajeto
 
 ## Resumo do estado atual
 
-Existem interface Expo/React Native, backend FastAPI, motor interno de recomendação, módulos de acessibilidade, análise experimental de registros criminais e testes. A revisão de código identificou integração incompleta entre o fluxo de rotas reais e as restrições de acessibilidade, seleção de apenas uma alternativa no adaptador real, dados de demonstração e ajustes necessários no CI e nas dependências.
+Existem interface Expo/React Native, backend FastAPI, motor interno de recomendação, módulos de acessibilidade, análise experimental de registros criminais e testes. Desde o plano original, foram implementados bloqueio de rotas reais sem comprovação da necessidade sem degraus, até três alternativas distintas, busca simplificada, melhorias de teclado/foco e configuração de testes e dependências. As bases demonstrativas permanecem separadas; ainda faltam evidências físicas reais e homologação inclusiva.
 
 Os resultados de testes relatados pela equipe não equivalem a validação de campo ou auditoria de produção. A API pública Transitous não autoriza o uso comercial pretendido nas condições consultadas; escolher fornecedor autorizado ou infraestrutura própria com dados licenciados antes de monetizar.
 

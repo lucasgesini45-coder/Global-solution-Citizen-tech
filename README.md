@@ -4,12 +4,16 @@ Protótipo acadêmico **web e mobile** para planejar deslocamentos na região de
 
 > **Aviso:** não é um canal oficial de Metrô, CPTM, SPTrans ou demais operadores. Horários, acessibilidade, tarifas, segurança e disponibilidade podem não estar confirmados. O projeto **não garante** rotas sem barreiras ou elevadores operacionais.
 
+## Situação atual para a equipe
+
+Consulte [o resumo de entregas, pendências e próximos passos — 04/12/2026](docs/status_projeto_e_proximos_passos.md). As melhorias recentes estão na branch `raphael/seguranca-rotas`; a incorporação à `main` deve ser conferida pelo grupo.
+
 ## Funcionalidades integradas
 
 - Busca de endereços pelo Photon / OpenStreetMap, GPS autorizado ou seleção no mapa;
 - Mapa MapLibre com OpenFreeMap Positron, trajetos de caminhada, ônibus e metrô/trem coloridos;
 - Planejamento multimodal via Transitous/MOTIS: linhas, estações, embarque, desembarque e baldeações quando o provedor informa;
-- Preferência **priorizar menos caminhada** e registro de necessidade de percurso sem escadas, com aviso de **acessibilidade não verificada**;
+- Preferência **priorizar menos caminhada** e registro de necessidade de percurso sem escadas, com bloqueio da recomendação real quando a necessidade sem escadas não pode ser comprovada;
 - Módulo acadêmico de análise de passagem sem degraus (dados de exemplo, sem comprovação de campo);
 - Assistente cidadão com base local; módulo adicional de classificação em `/assistente`;
 - Motor de rotas e tarifas **simuladas**, isolado no laboratório;
@@ -85,7 +89,7 @@ O corpo de `POST /rotas/reais` permite:
 }
 ```
 
-`evitar_escadas` **não filtra com garantia** as barreiras reais: sinaliza a necessidade e retorna status `NAO_VERIFICADA` até integrar evidências confiáveis.
+Nesta branch, `evitar_escadas=true` bloqueia a recomendação real com HTTP 409 enquanto não houver comprovação de acessibilidade para o percurso. Sem essa exigência, a rota pode ser retornada com `NAO_VERIFICADA`. O fallback e o chat não podem contornar o bloqueio.
 
 ## Testes
 
@@ -99,7 +103,7 @@ GitHub Actions executa os testes do backend e o typecheck do frontend nos pull r
 
 ## Próximas entregas do PRD
 
-Consulte [o plano de integração e evolução](docs/PLANO_EXECUCAO_PRD.md). Prioridades: validar dados oficiais de acessibilidade, exibir alternativas reais, reduzir trajetos a pé inadequados, confirmar horários por operadora, testes manuais Web/mobile e finalizar a avaliação acadêmica do assistente.
+Consulte [o plano de integração e evolução](docs/PLANO_EXECUCAO_PRD.md). Prioridades: validar dados reais de acessibilidade e tarifas, homologar as alternativas reais já implementadas, reduzir trajetos a pé inadequados, confirmar horários por operadora, testes manuais Web/mobile e finalizar a avaliação acadêmica do assistente.
 
 ## Integração do grupo
 

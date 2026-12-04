@@ -1,7 +1,9 @@
 # Plano de execução do PRD — Citizen Tech
 
 **Referência:** PRD v1.0 de 16/11/2026, Global Solution FIAP.  
-**Branch de entrega:** `main`.  
+**Branch de entrega pretendida:** `main`. Melhorias recentes em `raphael/seguranca-rotas`, ainda sujeitas à revisão e integração do grupo.
+
+**Atualização de 04/12/2026:** consulte [o status consolidado e as prioridades](status_projeto_e_proximos_passos.md).  
 **Status:** consolidação de módulos do grupo; **não** constitui certificação de acessibilidade ou homologação de produção.
 
 ## Integrações realizadas
@@ -15,7 +17,7 @@
 | Importador GTFS | `evolucao-v2` | Código integrado | Testes usam fixture; feed real depende de fonte licenciada |
 | Motor demonstrativo de tarifas | `evolucao-v2` | Código integrado | Sempre rotular dados fictícios |
 | Análise de passagem sem degraus | `raphael/acessibilidade` via PR #4 | Integrado | **Dados simulados**; não confere acessibilidade real |
-| Preferências de mobilidade | PR #4 | Parcial | `priorizar_menos_caminhada` afeta ranking; `evitar_escadas` registra necessidade sem garantir rota livre de escadas |
+| Preferências de mobilidade | PR #4 | Parcial | `priorizar_menos_caminhada` afeta ranking; `evitar_escadas` bloqueia a recomendação real enquanto não há comprovação; a fonte física permanece pendente |
 | CI | PR #3 e #4 | Ambos passaram no GitHub Actions | Manter testes e typecheck no ciclo de PR |
 
 ## Fase 1 — Garantir qualidade do MVP
@@ -32,10 +34,10 @@
 
 ## Fase 2 — Rotas alternativas e melhor acessibilidade
 
-- [ ] Exibir múltiplos itinerários reais com seleção sincronizada no mapa (RF-08).
+- [x] Exibir até três itinerários reais distintos com seleção sincronizada no mapa nesta branch (RF-08); homologação de campo pendente.
 - [ ] Integrar dados oficiais de elevadores, rampas e acessos, com fonte, data e validade (RF-10).
 - [ ] Acrescentar preferências de baldeações e limite de caminhada configurável (RF-09).
-- [ ] Impedir selo "acessível" quando houver trecho sem evidência.
+- [x] Bloquear a recomendação real quando a necessidade sem degraus não pode ser comprovada; não declarar acessibilidade universal.
 - [ ] Inserir comparação de caminhada, tempo e baldeações entre alternativas.
 
 ## Fase 3 — Conteúdo cidadão e locais acessíveis
@@ -48,7 +50,7 @@
 ## Contratos atuais importantes
 
 - `POST /rotas/reais`: `origem`, `destino`, `modal`, `priorizar_menos_caminhada` (bool), `evitar_escadas` (bool).
-- `/rotas/reais` devolve `acessibilidade.status = NAO_VERIFICADA` até haver dados confiáveis, mesmo quando `evitar_escadas = true`.
+- `/rotas/reais` bloqueia com HTTP 409 quando `evitar_escadas=true` sem comprovação; sem essa exigência, informa `NAO_VERIFICADA`. Pode retornar até três percursos em `alternativas`; tarifas ausentes permanecem desconhecidas.
 - `POST /acessibilidade/avaliar`: recebe trechos explicitamente fornecidos com `passagem_sem_degraus`; resultado refere-se somente a esses dados e não a vistoria em campo.
 - `POST /rotas` e `GET /rotas/exemplo`: simulador de rede e tarifa, jamais substituir o resultado real.
 
