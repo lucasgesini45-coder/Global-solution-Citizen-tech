@@ -11,6 +11,14 @@ Ainda não temos três rotas comprovadamente mais seguras, mais baratas e mais r
 
 **Prioridade:** fechar o fluxo completo com dados confiáveis e uso simples antes de ampliar recursos ou lançar comercialmente.
 
+## Complemento: diagnóstico da frente de Raphael — 04/12/2026
+
+Foi implementado um relatório por trecho que conecta identificação exata, associação, validade e avaliação de passagem sem degraus. Indica fonte, datas, motivo e ação sugerida para cada pendência. A demonstração é inteiramente simulada e não libera recomendações reais.
+
+Validação desta etapa: **367 testes e 30 subtestes do backend aprovados**. A interface não foi alterada nem retestada nesta etapa. [Como executar e interpretar o relatório](cobertura_acessibilidade.md).
+
+Continua faltando coletar/revisar evidências físicas reais e conectá-las ao fluxo de rotas reais. O relatório facilita identificar essas pendências; não representa conclusão dessa integração operacional.
+
 ## 1. O que já está implementado
 
 “Implementado” indica código disponível e evidência de funcionamento; não equivale a produto homologado para uso público.
@@ -38,7 +46,7 @@ Ainda não temos três rotas comprovadamente mais seguras, mais baratas e mais r
 | --- | --- | --- |
 | Backend completo, etapa de alternativas e número | 340 testes e 22 subtestes aprovados | Execução anterior à última melhoria de busca; aviso conhecido de depreciação Starlette/httpx |
 | Interface nessa mesma etapa | 20 testes aprovados e TypeScript sem erros | Chromium, desktop e celular web; API e renderizador do mapa simulados |
-| Última alteração de busca simplificada | 44 testes relacionados aprovados | Não é uma nova execução da suíte completa |
+| Alteração de busca simplificada | 44 testes relacionados aprovados | Não é uma nova execução da suíte completa |
 | Consulta real de rotas | Três percursos retornados | Sem tarifas nessa consulta; não comprova cobertura de todas as viagens |
 | Consulta real por “Mairinque” | Rua Mairinque, Vila Mariana, São Paulo em primeiro lugar | Homônimo do Mandaqui também preservado |
 | Testes do usuário no Mac | Fluxos executados e problemas reportados/corrigidos durante desenvolvimento | Não substituem homologação formal em Safari, iOS e Android |

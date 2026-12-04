@@ -490,3 +490,10 @@ Validação crítica: testes de alternativas repetidas, limite de três, regras 
 A busca de endereços passou a consultar também o contexto de São Paulo e, para nomes curtos sem tipo de local, uma variante de logradouro. Mescla resultados reais, remove duplicatas e prioriza logradouros correspondentes na capital. Bairro e cidade permanecem visíveis; localidades explicitamente informadas após vírgula são preservadas. Há no máximo três consultas por texto, com cache e intervalo entre chamadas. Resultados parciais são preservados quando uma consulta complementar falha.
 
 Validação: teste real com apenas “Mairinque” retornou “Rua Mairinque, Vila Mariana, São Paulo” em primeiro lugar e manteve o homônimo do Mandaqui. Testes automatizados verificam busca complementar, cache, bairros homônimos, localidade explícita, estabelecimentos, falhas e ausência de resultados. A prioridade usa São Paulo como contexto padrão do protótipo, não a posição GPS da pessoa. A cobertura continua dependendo do Photon/OpenStreetMap; não há garantia de encontrar todo nome incompleto ou erro de digitação, nem confirmação de porta sem número fornecido pela fonte.
+
+
+### Diagnóstico de cobertura por trecho — 04/12/2026
+
+A IA apoiou a conexão entre identificação exata, consulta temporal e avaliação de passagem sem degraus no módulo cobertura_acessibilidade.py. O relatório preserva fonte e validade e distingue identificação insuficiente, falta de associação, registro ausente, informação ausente, futura ou vencida, passagem e barreira informadas. Foi criado um comando de demonstração com quatro trechos fictícios, data explícita e uso operacional sempre desautorizado.
+
+Validação: 20 novos testes com 8 subtestes; conjunto relacionado com 38 testes aprovado; suíte completa com 367 testes e 30 subtestes aprovada, mantendo o aviso conhecido Starlette/httpx. Demonstrações em 04 e 05/12/2026 verificaram barreira válida e vencimento. Não foram modificados frontend, rotas reais ou políticas de bloqueio. Base real, vistoria de acessos, atualização automática e pontuação criminal continuam pendentes. Instruções em docs/cobertura_acessibilidade.md.
