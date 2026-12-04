@@ -153,6 +153,8 @@ test('Tab destaca controles e teclado atualiza seleção e expansão', async ({ 
   await preparar(page);
   await page.getByRole('textbox', { name: 'ORIGEM', exact: true }).focus();
   await page.keyboard.press('Tab');
+  await expect(page.getByRole('textbox',{name:'Número do imóvel de ORIGEM',exact:true})).toBeFocused();
+  await page.keyboard.press('Tab');
   const localizar = page.getByRole('button', { name: 'Usar minha localização', exact: true });
   await expect(localizar).toBeFocused();
   await expect(localizar).toHaveCSS('outline-style', 'solid');
@@ -192,4 +194,36 @@ test('sugestão do chat funciona como botão pelo teclado', async ({ page }) => 
   await expect(sugestao).toHaveCSS('outline-style', 'solid');
   await page.keyboard.press('Space');
   await expect(page.getByText('Resposta simulada para o teste de teclado.', { exact: true })).toBeVisible();
+});
+
+test('seleciona alternativas com tempo custo e mapa próprios', async ({ page }) => {
+  await preparar(page);
+  const alternativas = [rota, {...rota, tempo_min:22, tarifa_centavos:530,
+    trechos:[{...rota.trechos[0], tempo_min:22, trajeto:[[-23.55,-46.63],[-23.58,-46.65]]}],
+    trajeto:[[-23.55,-46.63],[-23.58,-46.65]]}, {...rota, tempo_min:30, tarifa_centavos:null}];
+  await page.route('**/rotas/reais', r=>r.fulfill({json:{...rota,alternativas}}));
+  await buscar(page).click();
+  await expect(page.getByText('3 itinerários',{exact:true})).toBeVisible();
+  await page.getByRole('button',{name:'Selecionar rota 2',exact:true}).click();
+  await expect(page.getByRole('button',{name:'Selecionar rota 2',exact:true})).toHaveAttribute('aria-pressed','true');
+  await expect(page.getByText('R$ 5,30',{exact:true})).toBeVisible();
+  await expect.poll(()=>page.evaluate(()=>JSON.stringify((window as any).__fontesMapa))).toContain('-46.65');
+  await page.getByRole('button',{name:'Selecionar rota 3',exact:true}).click();
+  await expect(page.getByText('Custo indisponível',{exact:true})).toBeVisible();
+  await expect(page.getByText(/Custo desconhecido não significa gratuidade/)).toBeVisible();
+});
+
+test('permite número separado sem confirmar uma coordenada ausente', async ({page})=>{
+  await preparar(page);
+  let numero='';
+  await page.route('**/enderecos/sugestoes?**', async r=>{
+    numero=new URL(r.request().url()).searchParams.get('numero')||'';
+    await r.fulfill({json:{resultados:[{nome:'Rua Mairinque',lat:-23.55,lon:-46.63,fonte:'Simulada',numero_solicitado:numero,numero_confirmado:false,aviso_numero:'Número não confirmado pela fonte. Confira o ponto no mapa antes de calcular.'}]}});
+  });
+  await page.getByRole('textbox',{name:'ORIGEM',exact:true}).fill('Rua Mairinque');
+  await page.getByRole('textbox',{name:'Número do imóvel de ORIGEM',exact:true}).fill('125');
+  await page.getByRole('button',{name:'Selecionar Rua Mairinque',exact:true}).click();
+  expect(numero).toBe('125');
+  await expect(page.getByRole('textbox',{name:'Número do imóvel de ORIGEM',exact:true})).toHaveValue('125');
+  await expect(page.getByRole('alert')).toContainText('Número solicitado: 125. Número não confirmado');
 });

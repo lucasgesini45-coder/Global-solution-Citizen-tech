@@ -8,6 +8,7 @@ from __future__ import annotations
 import json
 import math
 import os
+import re
 import time
 from functools import lru_cache
 from threading import Lock
@@ -114,17 +115,42 @@ def _buscar_cache(consulta: str) -> list[dict]:
         if nome and chave not in vistos:
             vistos.add(chave)
             resultados.append({"nome": nome, "lat": lat, "lon": lon,
-                               "fonte": "OpenStreetMap/Photon"})
+                               "fonte": "OpenStreetMap/Photon", "numero": str(numero) if numero else None})
     return resultados
 
 
 @router.get("/enderecos/sugestoes")
-def sugestoes(q: str = Query(min_length=4, max_length=120)):
+def sugestoes(q: str = Query(min_length=4, max_length=120), numero: str = ""):
     global _ultima_busca
     consulta = " ".join(q.strip().split())
+    # Ditado: "Rua Mairinque, número 125" vira "Rua Mairinque, 125".
+    consulta = re.sub(r"\b(?:número|numero|n[º°])\s*(?=\d)", "", consulta, flags=re.I)
+    consulta = " ".join(consulta.split())
+    numero = numero.strip()
+    if numero and not re.fullmatch(r"[0-9]{1,6}[A-Za-z]?(?:[-/][0-9A-Za-z]{1,6})?", numero):
+        raise HTTPException(status_code=422, detail="Informe um número de imóvel válido, como 125 ou 125A.")
+    if not numero:
+        encontrado = re.search(r",\s*(\d{1,6}[A-Za-z]?)(?:\s*,|$)", consulta)
+        numero = encontrado.group(1) if encontrado else ""
+    else:
+        # O campo separado substitui um número anterior, sem acumular 125, 130.
+        consulta, substituicoes = re.subn(
+            r",\s*\d{1,6}[A-Za-z]?(?:[-/][0-9A-Za-z]{1,6})?(?=\s*,|$)",
+            ", " + numero, consulta, count=1,
+        )
+        if not substituicoes:
+            consulta += ", " + numero
     if len(consulta) < 4:
         return {"resultados": [], "fonte": "OpenStreetMap/Photon"}
-    return {"resultados": _buscar_cache(consulta), "fonte": "OpenStreetMap/Photon"}
+    resultados = [dict(item) for item in _buscar_cache(consulta)]
+    for item in resultados:
+        item["numero_solicitado"] = numero or None
+        item["numero_confirmado"] = bool(numero and str(item.get("numero") or "").casefold() == numero.casefold())
+        item["aviso_numero"] = (
+            "Número não confirmado pela fonte. Confira o ponto no mapa antes de calcular."
+            if numero and not item["numero_confirmado"] else None
+        )
+    return {"resultados": resultados, "fonte": "OpenStreetMap/Photon"}
 
 
 class Coordenadas(BaseModel):
@@ -177,6 +203,8 @@ def rota_real(pedido: RotaRealPedido):
             "solicitou_sem_degraus": pedido.evitar_escadas,
             "aviso": "A rota não possui comprovação atualizada de elevadores, rampas ou acesso sem degraus. Não é possível garantir acessibilidade.",
         }
+        for alternativa in resultado.get("alternativas", []):
+            alternativa["acessibilidade"] = dict(resultado["acessibilidade"])
         return resultado
     except HTTPException as exc:
         # Compatibilidade: caso o provedor comunitário falhe, a rota a pé

@@ -7,6 +7,7 @@ Fonte: https://transitous.org/api/ e https://transitous.org/sources/
 from __future__ import annotations
 
 import math
+from decimal import Decimal, InvalidOperation
 import os
 import re
 import unicodedata
@@ -143,6 +144,74 @@ def _trechos_viagem(viagem: dict) -> list[dict]:
     return trechos
 
 
+def tarifa_da_viagem(viagem):
+    """Soma somente produtos inequívocos do MOTIS, com cobertura de cada embarque.
+
+    Não escolhe entre passes, meios de pagamento ou categorias de passageiros.
+    Valores ausentes/ambíguos permanecem desconhecidos, nunca zero.
+    """
+    legs = viagem.get("legs", [])
+    if legs and all(leg.get("mode") == "WALK" for leg in legs):
+        return 0
+    transferencias = viagem.get("fareTransfers")
+    if not isinstance(transferencias, list) or not transferencias:
+        return None
+    embarques = [leg for leg in legs if leg.get("mode") != "WALK"]
+    usados = set()
+    for leg in embarques:
+        idx = leg.get("fareTransferIndex")
+        efectivo = leg.get("effectiveFareLegIndex")
+        if type(idx) is not int or not 0 <= idx < len(transferencias):
+            return None
+        grupo = transferencias[idx]
+        if not isinstance(grupo, dict):
+            return None
+        produtos = grupo.get("effectiveFareLegProducts")
+        if not isinstance(produtos, list) or type(efectivo) is not int or not 0 <= efectivo < len(produtos):
+            return None
+        usados.add(idx)
+    if not embarques or usados != set(range(len(transferencias))):
+        return None
+
+    def preco_unico(opcoes):
+        # O esquema pode agrupar opções em uma lista adicional. Aceitar
+        # apenas um produto; formatos/alternativas desconhecidos não somam.
+        while isinstance(opcoes, list) and len(opcoes) == 1:
+            opcoes = opcoes[0]
+        if not isinstance(opcoes, dict) or opcoes.get("currency") != "BRL":
+            raise ValueError()
+        categoria = opcoes.get("riderCategory")
+        if categoria is not None and (not isinstance(categoria, dict) or categoria.get("isDefaultFareCategory") is not True):
+            raise ValueError()
+        valor = opcoes.get("amount")
+        if type(valor) not in (int, float):
+            raise ValueError()
+        centavos = Decimal(str(valor)) * 100
+        if not centavos.is_finite() or centavos != centavos.to_integral_value():
+            raise ValueError()
+        return int(centavos)
+
+    total = 0
+    try:
+        for grupo in transferencias:
+            regra = grupo.get("rule")
+            produtos = grupo["effectiveFareLegProducts"]
+            if regra not in (None, "A_AB", "A_AB_B", "AB"):
+                return None
+            if regra is None and len(produtos) != 1:
+                return None
+            obrigatorios = [] if regra == "AB" else produtos[:1] if regra == "A_AB" else produtos
+            total += sum(preco_unico(p) for p in obrigatorios)
+            transferencia = grupo.get("transferProducts", [])
+            if transferencia:
+                total += preco_unico(transferencia)
+            elif regra == "AB":
+                return None
+        return total if total >= 0 else None
+    except (ValueError, TypeError, KeyError, InvalidOperation):
+        return None
+
+
 def consultar_transitous(origem, destino, modal: str, priorizar_menos_caminhada: bool = False) -> dict:
     if modal not in {"ape", "onibus", "ferroviario", "todos"}:
         raise HTTPException(status_code=422, detail="Modal inválido.")
@@ -157,6 +226,8 @@ def consultar_transitous(origem, destino, modal: str, priorizar_menos_caminhada:
         "toPlace": f"{destino.lat:.7f},{destino.lon:.7f}",
         "transitModes": modos[modal],
         "detailedLegs": "true",
+        "numItineraries": 12,
+        "withFares": "true",
         "detailedTransfers": "true",
         "maxTransfers": 3,
         "searchWindow": 3600,
@@ -257,28 +328,48 @@ def consultar_transitous(origem, destino, modal: str, priorizar_menos_caminhada:
         limite = 400 if priorizar_menos_caminhada else 1200
         penalidade = max(0, (caminhada - limite) / (35 if priorizar_menos_caminhada else 100)) if caminhada is not None else 0
         return tempo + penalidade
-    v, trechos = min(opcoes, key=pontuacao)
-    caminhada_m = caminhar_metros(v)
-    caminhada_longa = caminhada_m is not None and caminhada_m > 1500
-    faltam_trechos = len(trechos) < len(v.get("legs", []))
-    trajeto = [pt for t in trechos for pt in t["trajeto"]]
-    # A distância só é exibida quando a API informa seus valores.
-    distancias = [float(leg["distance"]) for leg in v.get("legs", []) if isinstance(leg.get("distance"), (int,float))]
-    distancia = round(sum(distancias)) if len(distancias) == len(v.get("legs", [])) else None
-    return {
-        "tipo": "rota_real", "fonte": "Transitous / MOTIS (dados GTFS e OpenStreetMap)",
-        "modal": modal, "tempo_min": round(float(v.get("duration", 0)) / 60),
-        "distancia_m": distancia, "tarifa_centavos": None,
-        "seguranca": {"status": "nao_verificada", "exposicao": None},
-        "trajeto": trajeto, "trechos": trechos,
-        "busca_ampliada": busca_ampliada,
-        "caminhada_m": caminhada_m,
-        "caminhada_longa": caminhada_longa,
-        "priorizou_menos_caminhada": priorizar_menos_caminhada,
-        "aviso": ("Rota informada pelo Transitous. Horários podem mudar e não há "
-                  "validação de tarifa, acessibilidade ou segurança. "
-                  + (f"Atenção: esta rota exige cerca de {caminhada_m} metros a pé. Avalie outra opção de transporte. " if caminhada_longa else "")
-                  + ("Busca ampliada para pontos próximos (até 1 km). " if busca_ampliada else "")
-                  + ("Parte do acesso a pé não tem traçado disponível; verifique como chegar à estação ou parada. " if faltam_trechos else "")
-                  + "Dados de transporte: https://transitous.org/sources/"),
-    }
+    def construir(v, trechos):
+        caminhada_m = caminhar_metros(v)
+        caminhada_longa = caminhada_m is not None and caminhada_m > 1500
+        faltam_trechos = len(trechos) < len(v.get("legs", []))
+        trajeto = [pt for t in trechos for pt in t["trajeto"]]
+        # A distância só é exibida quando a API informa seus valores.
+        distancias = [float(leg["distance"]) for leg in v.get("legs", []) if isinstance(leg.get("distance"), (int,float))]
+        distancia = round(sum(distancias)) if len(distancias) == len(v.get("legs", [])) else None
+        return {
+            "tipo": "rota_real", "fonte": "Transitous / MOTIS (dados GTFS e OpenStreetMap)",
+            "modal": modal, "tempo_min": round(float(v.get("duration", 0)) / 60),
+            "distancia_m": distancia, "tarifa_centavos": tarifa_da_viagem(v),
+            "tarifa_fonte": "Transitous / MOTIS" if tarifa_da_viagem(v) is not None else None,
+            "seguranca": {"status": "nao_verificada", "exposicao": None},
+            "trajeto": trajeto, "trechos": trechos,
+            "busca_ampliada": busca_ampliada,
+            "caminhada_m": caminhada_m,
+            "caminhada_longa": caminhada_longa,
+            "priorizou_menos_caminhada": priorizar_menos_caminhada,
+            "aviso": ("Rota informada pelo Transitous. Horários podem mudar e não há "
+                      "validação de tarifa, acessibilidade ou segurança. "
+                      + (f"Atenção: esta rota exige cerca de {caminhada_m} metros a pé. Avalie outra opção de transporte. " if caminhada_longa else "")
+                      + ("Busca ampliada para pontos próximos (até 1 km). " if busca_ampliada else "")
+                      + ("Parte do acesso a pé não tem traçado disponível; verifique como chegar à estação ou parada. " if faltam_trechos else "")
+                      + "Dados de transporte: https://transitous.org/sources/"),
+        }
+
+    alternativas = []
+    vistos = set()
+    for v, trechos in sorted(opcoes, key=pontuacao):
+        # Horários diferentes da mesma linha/percurso não criam alternativas.
+        assinatura = tuple((t["modal"], t.get("linha"), t["de"], t["para"],
+                            tuple(tuple(p) for p in t["trajeto"])) for t in trechos)
+        if assinatura in vistos:
+            continue
+        vistos.add(assinatura)
+        alternativas.append(construir(v, trechos))
+        if len(alternativas) == 3:
+            break
+    return {**alternativas[0], "alternativas": alternativas,
+            "aviso_alternativas": (
+                "O provedor retornou menos de três percursos distintos para esta consulta."
+                if len(alternativas) < 3 else
+                "Compare tempo, caminhada e tarifa. Não há classificação de segurança criminal."
+            )}

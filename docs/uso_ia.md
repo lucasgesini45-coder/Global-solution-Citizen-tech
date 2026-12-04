@@ -478,3 +478,9 @@ continua pendente. Não se certificaram contraste, zoom, todos os campos,
 aplicativos nativos ou acessibilidade universal. Os 12 casos anteriores
 foram aprovados pelo usuário no Mac em duas execuções separadas; a causa
 das falhas intermitentes anteriores não foi reproduzida nem confirmada.
+
+### Alternativas reais, tarifas e números de imóvel — 04/12/2026
+
+Com apoio de IA, a consulta passou a preservar até três percursos distintos do Transitous e a interface permite alternar mapa/etapas. Foi adicionado número opcional para origem/destino, com indicação de número não confirmado pela fonte. Foram implementadas verificações conservadoras das tarifas MOTIS, sem substituir valores ausentes por gratuidade nem usar preços simulados nas rotas reais.
+
+Validação crítica: testes de alternativas repetidas, limite de três, regras tarifárias, cobertura parcial, moeda/categoria inválida, número ditado e edição do número; testes de interface em computador e celular. Consulta real retornou três percursos, porém sem tarifas, e não confirmou a porta 125 da Rua Mairinque. Os testes de preço usam dados simulados. Permanecem pendentes cobertura real de tarifas/números, homologação de acessibilidade e pontuação criminal. Detalhes em `docs/rotas_reais_enderecos_tarifas.md`.
