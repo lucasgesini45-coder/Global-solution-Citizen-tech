@@ -10,6 +10,7 @@ import math
 import os
 import re
 import time
+import unicodedata
 from functools import lru_cache
 from threading import Lock
 from urllib.error import HTTPError, URLError
@@ -70,22 +71,51 @@ def _json_http(url: str, *, payload: dict | None = None, headers: dict | None = 
     raise HTTPException(status_code=503, detail="Busca de endereços indisponível.")
 
 
+def _texto_busca(valor):
+    return " ".join("".join(c for c in unicodedata.normalize("NFKD", str(valor)).casefold()
+                            if not unicodedata.combining(c)).split())
+
+
+def _consultas_endereco(consulta):
+    # Contexto da aplicação: São Paulo. Localidade escrita após vírgula é
+    # preservada. Não substituir o que a pessoa digitou por uma rua presumida.
+    explicita = bool(re.search(r",\s*[^\d\s]", consulta)) or "sao paulo" in _texto_busca(consulta)
+    consultas = [consulta if explicita else consulta + ", São Paulo"]
+    texto = _texto_busca(consulta)
+    prefixos = ("rua ", "avenida ", "av. ", "av ", "r. ", "travessa ", "alameda ",
+                "hospital ", "clinica ", "shopping ", "estacao ", "praca ", "estrada ")
+    # Nomes curtos também podem designar um logradouro, não só uma cidade.
+    if not explicita and not texto.startswith(prefixos) and len(texto.split()) <= 3:
+        consultas.append("Rua " + consulta + ", São Paulo")
+    consultas.append(consulta)
+    return list(dict.fromkeys(consultas))
+
+
 @lru_cache(maxsize=128)
 def _buscar_cache(consulta: str) -> list[dict]:
     global _ultima_busca
-    # Somente consultas nao encontradas no cache precisam aguardar o provedor.
-    with _lock:
-        espera = 1.1 - (time.monotonic() - _ultima_busca)
-        if espera > 0:
-            time.sleep(espera)
-        _ultima_busca = time.monotonic()
-    # Priorizar compatibilidade com Photon público: q é o único parâmetro necessário.
-    # A região de São Paulo é filtrada depois da resposta, no backend.
-    params = urlencode({"q": consulta, "limit": 10})
-    dados = _json_http(PHOTON_URL + "?" + params)
+    features = []
+    primeira_falha = None
+    sucessos = 0
+    for termo in _consultas_endereco(consulta):
+        with _lock:
+            espera = 1.1 - (time.monotonic() - _ultima_busca)
+            if espera > 0:
+                time.sleep(espera)
+            _ultima_busca = time.monotonic()
+        # q mantém compatibilidade com o Photon público. Complementos são
+        # pesquisas reais, nunca endereços ou coordenadas inventados.
+        try:
+            dados = _json_http(PHOTON_URL + "?" + urlencode({"q": termo, "limit": 10}))
+            features.extend(dados.get("features", []))
+            sucessos += 1
+        except HTTPException as exc:
+            primeira_falha = primeira_falha or exc
+    if not sucessos and primeira_falha:
+        raise primeira_falha
     resultados = []
     vistos = set()
-    for item in dados.get("features", []):
+    for item in features:
         props = item.get("properties", {})
         coords = item.get("geometry", {}).get("coordinates", [])
         if len(coords) < 2:
@@ -115,8 +145,19 @@ def _buscar_cache(consulta: str) -> list[dict]:
         if nome and chave not in vistos:
             vistos.add(chave)
             resultados.append({"nome": nome, "lat": lat, "lon": lon,
-                               "fonte": "OpenStreetMap/Photon", "numero": str(numero) if numero else None})
-    return resultados
+                               "fonte": "OpenStreetMap/Photon", "numero": str(numero) if numero else None,
+                               "bairro": str(props.get("district") or ""),
+                               "cidade": str(props.get("city") or ""),
+                               "logradouro": str(rua or nome_local or "")})
+    # Rua exata na capital antes de homônimos de outros municípios. Ordem
+    # original do provedor desempata bairros: a pessoa continua escolhendo.
+    alvo = re.sub(r"^(?:rua|avenida|av\.?|r\.?)\s+", "", _texto_busca(consulta)).split(",")[0]
+    def prioridade(item):
+        logradouro = re.sub(r"^(?:rua|avenida|av\.?|r\.?)\s+", "", _texto_busca(item["logradouro"]))
+        return (_texto_busca(item["cidade"]) != "sao paulo", logradouro != alvo)
+    if len(_consultas_endereco(consulta)) > 1:
+        resultados.sort(key=prioridade)
+    return resultados[:8]
 
 
 @router.get("/enderecos/sugestoes")
