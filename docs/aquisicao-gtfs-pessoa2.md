@@ -8,3 +8,6 @@
  
 ## Execução
 Download local falhou por DNS. Workflow aquisicao-gtfs.yml executa o download real no runner, valida ZIP e inventário com utilitário existente, guarda originais e hashes em artefato, e verifica presença das linhas selecionadas e templates de serviço ativos em 07/12 e 12/12. Não exige credencial, usa cópia pública documentada em vez de contornar autenticação, não altera allowlist de produção. A validação ainda não foi executada na criação deste documento. Resultados de disponibilidade devem vir do artefato. Não afirmar homologação independente integral: o Transitous pode usar o mesmo feed de origem e o calendário não comprova operação real. Para validar embarques/desembarques, cruzar trip_id, stop_sequence, horários e frequências e registrar divergências. 
+
+## Resultado da aquisição
+Workflow 47866715720 aprovado, artefato 16082180191 com ambos ZIPs e metadados. Hashes internos conferidos localmente. Todas as linhas alvo presentes, serviços base ativos nas datas pertinentes. Consulte [cruzamento-gtfs-pessoa2.md](cruzamento-gtfs-pessoa2.md) para resultados das 12 viagens.

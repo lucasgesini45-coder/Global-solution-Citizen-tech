@@ -60,3 +60,6 @@ Correção de resiliência posterior à base: testes de validade, limite e falha
 
 ## Revisão posterior — bc91ea8
 Todos os 5 workflows aprovados. 276 testes, 1 aviso, 2 subtestes, cobertura 1212/1334 (90,85%), 8/8 módulos acima de 85%. Correções de cache e limite de resposta aprovadas. Nova amostra 12/12, 167 alternativas, 167 cronologias, 99 tarifas confirmadas pelo motor, 156 geometrias completas, 144 categorias compatíveis, p95 1,449s. A revisão das fontes oficiais e alternativas selecionadas está em [homologacao-independente-pessoa2.md](homologacao-independente-pessoa2.md): 9/12 totais compatíveis, 3/12 referências condicionadas, 0/12 aprovação independente integral. Status de aceite permanece parcial. Nenhum merge/deploy.
+
+## Aquisição e confronto GTFS
+[Relatório](cruzamento-gtfs-pessoa2.md): aquisição 2/2, 17/17 linhas encontradas, 12/12 itinerários corroborados, 19/19 etapas com paradas e sentido correspondentes; H08 divergência temporal relevante, H09 compatibilidade aproximada. RF03/RF05 continuam parciais; não houve importação em produção nem aprovação independente integral.
