@@ -59,8 +59,8 @@ html,body,#map{margin:0;width:100%;height:100%;background:#eff3f7;font-family:In
     new maplibregl.Marker({element:pin,anchor:"center"}).setLngLat([p.lon,p.lat]).setPopup(popup).addTo(map);
     bounds.extend([p.lon,p.lat]);
    });
-   const cores={WALK:"#5F6D7E",BUS:"#0071e3",SUBWAY:"#7155c8",SUBURBAN:"#7155c8",REGIONAL_RAIL:"#7155c8",RAIL:"#7155c8",TRAM:"#7155c8"};
-   const geometria=trechos.filter(t=>Array.isArray(t.trajeto)&&t.trajeto.length>=2&&t.trajeto.every(p=>Array.isArray(p)&&p.length===2&&p.every(Number.isFinite)&&Math.abs(p[0])<=90&&Math.abs(p[1])<=180)).map(t=>({type:"Feature",properties:{cor:t.modal==="WALK"?cores.WALK:(t.cor_linha||cores[t.modal]||"#7155c8"),ape:t.modal==="WALK",rotulo:t.modal==="WALK"?"A pé":t.modal==="BUS"?"Ônibus"+(t.linha?" · "+t.linha:""):"Metrô / trem"+(t.linha?" · "+t.linha:"")},geometry:{type:"LineString",coordinates:t.trajeto.filter(p=>Array.isArray(p)&&p.length===2&&p.every(Number.isFinite)).map(p=>[p[1],p[0]])}})).filter(t=>t.geometry.coordinates.length>=2);
+   const corTrecho=t=>t.modal==="WALK"?"#5F6D7E":t.modal==="BUS"?"#0071e3":(t.cor_linha&&/^#[0-9a-f]{6}$/i.test(t.cor_linha)?t.cor_linha:"#7155c8");
+   const geometria=trechos.filter(t=>Array.isArray(t.trajeto)&&t.trajeto.length>=2&&t.trajeto.every(p=>Array.isArray(p)&&p.length===2&&p.every(Number.isFinite)&&Math.abs(p[0])<=90&&Math.abs(p[1])<=180)).map(t=>({type:"Feature",properties:{cor:corTrecho(t),ape:t.modal==="WALK",rotulo:t.modal==="WALK"?"A pé":t.modal==="BUS"?"Ônibus"+(t.linha?" · "+t.linha:""):"Metrô / trem"+(t.linha?" · "+t.linha:"")},geometry:{type:"LineString",coordinates:t.trajeto.filter(p=>Array.isArray(p)&&p.length===2&&p.every(Number.isFinite)).map(p=>[p[1],p[0]])}})).filter(t=>t.geometry.coordinates.length>=2);
    if(geometria.length){
      map.addSource("citizen-route",{type:"geojson",data:{type:"FeatureCollection",features:geometria}});
      map.addLayer({id:"citizen-route-outline",type:"line",source:"citizen-route",paint:{"line-color":"#fff","line-width":9},layout:{"line-join":"round","line-cap":"round"}});
@@ -69,14 +69,14 @@ html,body,#map{margin:0;width:100%;height:100%;background:#eff3f7;font-family:In
      map.addLayer({id:"citizen-route-labels",type:"symbol",source:"citizen-route",layout:{"symbol-placement":"line","text-field":["get","rotulo"],"text-size":12,"text-font":["Noto Sans Regular"],"symbol-spacing":190,"text-rotation-alignment":"map","text-keep-upright":true,"text-optional":true},paint:{"text-color":"#183e67","text-halo-color":"#fff","text-halo-width":2.5}});
      const legend=document.getElementById("legend");
      const tipos=[];
-     trechos.forEach(function(t){const k=t.modal==="WALK"?"A pé":t.modal==="BUS"?"Ônibus":"Metrô / trem";if(!tipos.includes(k))tipos.push(k);});
+     geometria.forEach(function(f){const nome=f.properties.ape?"A pé":f.properties.rotulo.startsWith("Ônibus")?"Ônibus":f.properties.rotulo.replace(/^Metrô \/ trem · /,"");const cor=f.properties.cor;if(!tipos.some(t=>t.nome===nome&&t.cor===cor))tipos.push({nome,cor});});
      tipos.forEach(function(tipo){
        const item=document.createElement("div"),line=document.createElement("b");
-       line.style.background=tipo==="A pé"?"#5F6D7E":tipo==="Ônibus"?"#0071e3":"#7155c8";
-       item.appendChild(line);item.appendChild(document.createTextNode(tipo));legend.appendChild(item);
+       line.style.background=tipo.cor;
+       item.appendChild(line);item.appendChild(document.createTextNode(tipo.nome));legend.appendChild(item);
      });
      if(tipos.length)legend.style.display="block";
-     const paradas=trechos.flatMap(t=>(t.paradas||[]).map(p=>({type:"Feature",properties:{nome:p.nome,cor:t.cor_linha||cores[t.modal]||"#7155c8"},geometry:{type:"Point",coordinates:[p.lon,p.lat]}}))).filter(p=>p.geometry.coordinates.every(Number.isFinite));
+     const paradas=trechos.flatMap(t=>(t.paradas||[]).map(p=>({type:"Feature",properties:{nome:p.nome,cor:corTrecho(t)},geometry:{type:"Point",coordinates:[p.lon,p.lat]}}))).filter(p=>p.geometry.coordinates.every(Number.isFinite));
      if(paradas.length){
        map.addSource("citizen-stations",{type:"geojson",data:{type:"FeatureCollection",features:paradas}});
        map.addLayer({id:"citizen-stations-markers",type:"circle",source:"citizen-stations",paint:{"circle-radius":5,"circle-color":["get","cor"],"circle-stroke-color":"#fff","circle-stroke-width":2}});

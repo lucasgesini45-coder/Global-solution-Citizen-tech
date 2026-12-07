@@ -48,6 +48,32 @@ def assinatura(page, rota):
       return {fingerprint:(hash>>>0).toString(16),features:features.length};
     }""",rota)
 
+def conferir_visibilidade(page,mapa):
+    # Playwright considera visível um elemento com caixa mesmo que outro painel
+    # o cubra. Verificar tamanho, posição, hit-testing e ausência de sobreposição.
+    mapa.evaluate("(el) => el.scrollIntoView({block:'center',inline:'nearest',behavior:'instant'})")
+    page.wait_for_function("""() => {
+      const el=document.querySelector('[data-testid="mapa-real"]');
+      if(!el)return false;
+      const r=el.getBoundingClientRect();
+      return r.width>=250&&r.height>=300&&r.top>=0&&r.bottom<=innerHeight&&
+        [[.25,.35],[.5,.5],[.75,.65]].every(([x,y])=>{
+          const alvo=document.elementFromPoint(r.left+x*r.width,r.top+y*r.height);
+          return alvo&&el.contains(alvo);
+        });
+    }""",timeout=15000)
+    medidas=page.evaluate("""() => {
+      const rect=id=>document.querySelector('[data-testid="'+id+'"]').getBoundingClientRect();
+      const m=rect("mapa-real"),p=rect("painel-mapa"),r=rect("painel-resultados");
+      return {mapa:{x:m.x,y:m.y,w:m.width,h:m.height},
+        painel:{top:p.top,bottom:p.bottom},resultados:{top:r.top,bottom:r.bottom},
+        mobile:innerWidth<1180,sem_sobreposicao:p.bottom<=r.top+1||p.right<=r.left+1||r.right<=p.left+1};
+    }""")
+    assert medidas["sem_sobreposicao"],medidas
+    if medidas["mobile"]:
+        assert medidas["painel"]["bottom"]<=medidas["resultados"]["top"]+1,medidas
+    return medidas
+
 def conferir_mapa(page, mapa, rota):
     esperado=assinatura(page,rota)
     assert esperado["features"]>0,"Provedor não retornou geometria desenhável"
@@ -57,8 +83,9 @@ def conferir_mapa(page, mapa, rota):
     expect(mapa).to_have_attribute("data-route-features",str(esperado["features"]),timeout=60000)
     expect(mapa).to_have_attribute("data-route-rendered",re.compile(r"^[1-9]\d*$"),timeout=60000)
     expect(mapa.locator(".maplibregl-marker")).to_have_count(2,timeout=15000)
+    medidas=conferir_visibilidade(page,mapa)
     return {**esperado,"renderizadas":int(mapa.get_attribute("data-route-rendered")),
-            "base_renderizada":True,"marcadores":2}
+            "base_renderizada":True,"marcadores":2,"visibilidade":medidas}
 
 def executar(browser,nome,viewport,origem,destino,modal):
     page=browser.new_page(viewport=viewport,locale="pt-BR",timezone_id="America/Sao_Paulo")
@@ -78,7 +105,8 @@ def executar(browser,nome,viewport,origem,destino,modal):
         mapa.scroll_into_view_if_needed()
         expect(mapa.locator("canvas.maplibregl-canvas")).to_be_visible(timeout=60000)
         expect(mapa).to_have_attribute("data-map-ready","true",timeout=60000)
-        page.screenshot(path=str(PASTA/f"{nome}-01-mapa.png"),full_page=True)
+        e["visibilidade_inicial"]=conferir_visibilidade(page,mapa)
+        mapa.screenshot(path=str(PASTA/f"{nome}-01-mapa.png"))
         print(f"PASS {nome}: MapLibre e base OpenFreeMap renderizados",flush=True)
         e["origem"]=escolher(page,"ORIGEM",*origem)
         e["destino"]=escolher(page,"DESTINO",*destino)
@@ -101,8 +129,8 @@ def executar(browser,nome,viewport,origem,destino,modal):
         expect(detalhe.get_by_text("Fonte: Transitous",exact=False)).to_be_visible()
         e["mapa_inicial"]=conferir_mapa(page,mapa,dados)
         e["alternativas"]=len(dados["alternativas"])
-        page.screenshot(path=str(PASTA/f"{nome}-02-rota.png"),full_page=True)
         mapa.screenshot(path=str(PASTA/f"{nome}-02-mapa-rota.png"))
+        page.screenshot(path=str(PASTA/f"{nome}-02-rota.png"),full_page=True)
         print(f"PASS {nome}: consulta real HTTP {r.status}, {e['alternativas']} alternativas, {e['mapa_inicial']['features']} trechos, {e['latencia_http_segundos']} s",flush=True)
         indice=next((i for i,rota in enumerate(dados["alternativas"]) if i>0 and
                      assinatura(page,rota)["features"]>0 and
@@ -116,8 +144,8 @@ def executar(browser,nome,viewport,origem,destino,modal):
         e["mapa_alternativa"]=conferir_mapa(page,mapa,dados["alternativas"][indice])
         e["alternativa_selecionada"]=indice+1
         assert e["mapa_alternativa"]["fingerprint"]!=e["mapa_inicial"]["fingerprint"]
-        page.screenshot(path=str(PASTA/f"{nome}-03-alternativa.png"),full_page=True)
         mapa.screenshot(path=str(PASTA/f"{nome}-03-mapa-alternativa.png"))
+        page.screenshot(path=str(PASTA/f"{nome}-03-alternativa.png"),full_page=True)
         print(f"PASS {nome}: mapa atualizado com alternativa {indice+1}, sem reutilizar geometria antiga",flush=True)
         # Invalidação deve retirar o traçado anterior mantendo os marcadores.
         page.get_by_role("checkbox",name="Priorizar menos caminhada").click()

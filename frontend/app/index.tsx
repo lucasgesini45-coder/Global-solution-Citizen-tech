@@ -349,7 +349,7 @@ export default function Home(){
          </View>
        </View>
 
-       <View style={[v.mapCard,mobile&&v.mapCardMobile]}>
+       <View testID="painel-mapa" style={[v.mapCard,mobile?v.mapCardMobile:v.mapCardDesktop]}>
          <View style={[v.panelHeader,v.mapHeader]}><Text style={v.mapTitle}>Mapa do trajeto</Text><View style={v.mapBadge}><Icone name="map-outline" size={15} color="#0069d2"/><Text style={v.mapBadgeText}>Mapa interativo</Text></View></View>
          <View style={mobile?v.mapViewportMobile:v.mapViewport} onLayout={e=>{
            if(!mobile){
@@ -366,7 +366,7 @@ export default function Home(){
          </View>
        </View>
 
-       <View style={[v.routesPanel,mobile&&v.routesPanelMobile]}>
+       <View testID="painel-resultados" style={[v.routesPanel,mobile&&v.routesPanelMobile]}>
          <View style={[v.panelHeader,v.resultsHeader]}><Text style={v.resultsTitle}>Trajetos sugeridos</Text><Icone name="options-outline" size={20} color="#667c92"/></View>
          <PainelRolavel mobile={mobile} id="citizen-routes-scroll">
          <View style={v.departure}><Icone name="time-outline" size={15} color="#667c92"/><Text style={v.departureText}>Rota calculada</Text><Text style={v.departureCount}>{resultado?`${alternativas.length||1} itinerário(s)`:"Aguardando busca"}</Text></View>
@@ -520,7 +520,7 @@ const v=StyleSheet.create({
  panelContentMobile:{paddingBottom:6},
  searchFooter:{flexShrink:0,borderTopWidth:1,borderTopColor:"#e4edf5",paddingTop:10,marginTop:8},
  mapViewport:{flex:1,flexBasis:0,minHeight:0,overflow:"hidden",borderRadius:18},
- mapViewportMobile:{height:390,borderRadius:18,overflow:"hidden"},
+ mapViewportMobile:{height:390,minHeight:390,flexShrink:0,borderRadius:18,overflow:"hidden"},
  modeBar:{flexDirection:"row",flexWrap:"wrap",backgroundColor:"#eef3f8",borderRadius:11,padding:3,gap:0,justifyContent:"space-between",marginBottom:14},
  modeItem:{paddingHorizontal:5,minHeight:34,justifyContent:"center",alignItems:"center",flexDirection:"row",gap:4,borderRadius:10,flexGrow:1},
  modeActive:{backgroundColor:"#fff",shadowColor:"#336191",shadowOpacity:.08,shadowRadius:4,elevation:1},
@@ -540,8 +540,9 @@ const v=StyleSheet.create({
  routeDisclaimer:{color:"#667c92",fontSize:11,marginTop:8},
  emptyResults:{backgroundColor:"rgba(255,255,255,.86)",borderRadius:24,minHeight:200,padding:23,justifyContent:"center",alignItems:"center",gap:10},
  emptyResultsTitle:{fontWeight:"600",color:"#1d2633",fontSize:14},emptyResultsCopy:{color:"#667c92",fontSize:12,textAlign:"center",lineHeight:19},
- mapCard:{backgroundColor:"#fff",borderRadius:20,padding:12,flex:1,minWidth:0,minHeight:0,borderWidth:1,borderColor:"#d9e6f5"},
- mapCardMobile:{flex:0,width:"100%"},
+ mapCard:{backgroundColor:"#fff",borderRadius:20,padding:12,minWidth:0,borderWidth:1,borderColor:"#d9e6f5"},
+ mapCardDesktop:{flex:1,minHeight:0},
+ mapCardMobile:{width:"100%",flexGrow:0,flexShrink:0,flexBasis:"auto",minHeight:480},
  mapHeader:{},
  mapTitle:{color:"#1d2633",fontSize:18,fontWeight:"600"},mapBadge:{backgroundColor:"#fff",paddingHorizontal:11,paddingVertical:8,borderRadius:16,flexDirection:"row",alignItems:"center",gap:6},mapBadgeText:{color:"#0069d2",fontSize:12,fontWeight:"500"},
  mapBottom:{backgroundColor:"#f2f7fc",flexShrink:0,borderRadius:12,padding:10,marginTop:10,flexDirection:"row",alignItems:"center",gap:9},

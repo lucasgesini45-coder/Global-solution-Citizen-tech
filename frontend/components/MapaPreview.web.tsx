@@ -18,6 +18,11 @@ const CSS_ID = "citizen-maplibre-css";
 const SCRIPT_URL = "https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js";
 const CSS_URL = "https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css";
 const STYLE_URL = "https://tiles.openfreemap.org/styles/positron";
+const corTrecho=(t:Trecho)=>t.modal==="WALK"?"#5F6D7E":t.modal==="BUS"?"#0071e3":
+  (t.cor_linha&&/^#[0-9a-f]{6}$/i.test(t.cor_linha)?t.cor_linha:"#7155c8");
+const legendaTrecho=(t:Trecho)=>t.modal==="WALK"?"A pé":t.modal==="BUS"?"Ônibus":t.linha||"Metrô / trem";
+const geometriaValida=(t:Trecho)=>Array.isArray(t.trajeto)&&t.trajeto.length>=2&&
+ t.trajeto.every(p=>Array.isArray(p)&&p.length>=2&&p.slice(0,2).every(Number.isFinite)&&Math.abs(p[0])<=90&&Math.abs(p[1])<=180);
 
 function getMapLibre(): MapLibreApi | undefined {
  return (window as unknown as {maplibregl?:MapLibreApi}).maplibregl;
@@ -73,7 +78,12 @@ export default function MapaPreview({pontos=[],height=365,trajeto=[],trechos=[],
  const [pronto,setPronto]=useState(false);
  const marcas=pontos.filter(p=>Number.isFinite(p.lat)&&Number.isFinite(p.lon));
  const marcadores=JSON.stringify(marcas.map(p=>({lat:p.lat,lon:p.lon,nome:p.nome,tipo:p.tipo})));
- const linhas=JSON.stringify(trechos.length?trechos:trajeto.length?[{modal:"WALK",trajeto}]:[]);
+ const listaTrechos:Trecho[]=trechos.length?trechos:trajeto.length?[{modal:"WALK",trajeto}]:[];
+ const linhas=JSON.stringify(listaTrechos);
+ const legenda=Array.from(new Map(listaTrechos.filter(geometriaValida).map(t=>{
+   const item={nome:legendaTrecho(t),cor:corTrecho(t)};
+   return [item.nome+"|"+item.cor,item] as const;
+ })).values());
 
  useEffect(()=>{
    let active=true;
@@ -193,16 +203,14 @@ export default function MapaPreview({pontos=[],height=365,trajeto=[],trechos=[],
      delete containerRef.current.dataset.routeFingerprint;
    }
    const id="citizen-route";
-   const cores:Record<string,string>={WALK:"#5F6D7E",BUS:"#0071e3",SUBWAY:"#7155c8",SUBURBAN:"#7155c8",REGIONAL_RAIL:"#7155c8",RAIL:"#7155c8",TRAM:"#7155c8",METRO:"#7155c8"};
    const featureList=lista.flatMap((t,i)=>{
-     if(!Array.isArray(t.trajeto))return [];
-     if(!t.trajeto.every(p=>Array.isArray(p)&&p.length>=2&&p.slice(0,2).every(Number.isFinite)&&Math.abs(p[0])<=90&&Math.abs(p[1])<=180))return [];
+     if(!geometriaValida(t))return [];
      const coords=t.trajeto.map(p=>[p[1],p[0]]);
      if(coords.length<2)return [];
      const rotulo=t.modal==="WALK"?"A pé":t.modal==="BUS"?"Ônibus"+(t.linha?" · "+t.linha:""):"Metrô / trem"+(t.linha?" · "+t.linha:"");
-     return [{type:"Feature",properties:{cor:t.modal==="WALK"?cores.WALK:(t.cor_linha||cores[t.modal]||"#7155c8"),rotulo,index:i,ape:t.modal==="WALK"},geometry:{type:"LineString",coordinates:coords}}];
+     return [{type:"Feature",properties:{cor:corTrecho(t),rotulo,index:i,ape:t.modal==="WALK"},geometry:{type:"LineString",coordinates:coords}}];
    });
-   const stationList=lista.flatMap(t=>(t.paradas||[]).filter(p=>Number.isFinite(p.lat)&&Number.isFinite(p.lon)).map(p=>({type:"Feature",properties:{nome:p.nome,cor:t.modal==="WALK"?cores.WALK:(t.cor_linha||cores[t.modal]||"#7155c8")},geometry:{type:"Point",coordinates:[p.lon,p.lat]}})));
+   const stationList=lista.flatMap(t=>(t.paradas||[]).filter(p=>Number.isFinite(p.lat)&&Number.isFinite(p.lon)).map(p=>({type:"Feature",properties:{nome:p.nome,cor:corTrecho(t)},geometry:{type:"Point",coordinates:[p.lon,p.lat]}})));
    const data={type:"FeatureCollection",features:featureList};
    const stationData={type:"FeatureCollection",features:stationList};
    if(lista.length>0&&featureList.length===0){
@@ -255,10 +263,10 @@ export default function MapaPreview({pontos=[],height=365,trajeto=[],trechos=[],
    <View pointerEvents="none" style={{position:"absolute",top:15,left:15,backgroundColor:"rgba(255,255,255,.95)",paddingHorizontal:12,paddingVertical:9,borderRadius:12}}>
      <Text style={{color:"#37516b",fontWeight:"700",fontSize:12}}>OpenFreeMap · Positron</Text>
    </View>
-   {trechos.length>0&&<View pointerEvents="none" style={{position:"absolute",top:54,left:14,backgroundColor:"rgba(255,255,255,.96)",borderRadius:10,padding:9,gap:5}}>
-     {Array.from(new Set(trechos.map(t=>t.modal==="WALK"?"A pé":t.modal==="BUS"?"Ônibus":"Metrô / trem"))).map(tipo=><View key={tipo} style={{flexDirection:"row",alignItems:"center",gap:6}}>
-       <View style={{height:4,width:20,backgroundColor:tipo==="A pé"?"#5F6D7E":tipo==="Ônibus"?"#0071e3":"#7155c8",borderRadius:3}}/>
-       <Text style={{fontSize:11,fontWeight:"700",color:"#244263"}}>{tipo}</Text>
+   {legenda.length>0&&<View pointerEvents="none" style={{position:"absolute",top:54,left:14,backgroundColor:"rgba(255,255,255,.96)",borderRadius:10,padding:9,gap:5}}>
+     {legenda.map(item=><View key={item.nome+"|"+item.cor} style={{flexDirection:"row",alignItems:"center",gap:6}}>
+       <View style={{height:4,width:20,backgroundColor:item.cor,borderRadius:3}}/>
+       <Text style={{fontSize:11,fontWeight:"700",color:"#244263"}}>{item.nome}</Text>
      </View>)}
    </View>}
    {!!pickMode&&<View pointerEvents="none" style={{position:"absolute",left:14,right:14,bottom:18,backgroundColor:"#e8f3ff",padding:12,borderRadius:10,borderWidth:1,borderColor:"#afcdf0"}}><Text style={{color:"#12568c",fontSize:12,fontWeight:"700"}}>{"Clique no mapa para marcar "+(pickMode==="origem"?"a origem":"o destino")}</Text></View>}
