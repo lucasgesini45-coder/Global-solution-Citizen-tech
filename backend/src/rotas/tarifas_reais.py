@@ -99,7 +99,9 @@ def calcular_tarifa_real(etapas, pagamento=None, perfil="comum", elegivel=False)
     if gratuito and all(t == "onibus" for t in tipos):
         return resposta("confirmada", 0, "Tarifa zero municipal.")
     if gratuito and "onibus" in tipos:
-        return resposta("indisponivel", motivo="Integração em dia de gratuidade não implementada.")
+        if tipos.count("trilhos")==1 and pagamento=="bilhete_unico" and perfil in VALORES and (perfil=="comum" or elegivel):
+            return resposta("confirmada", VALORES[perfil][1], "Ônibus municipais gratuitos; tarifa ferroviária unitária sem desconto de integração.")
+        return resposta("indisponivel", motivo="Integração em dia de gratuidade sem condições comprovadas.")
     if perfil not in VALORES or (perfil != "comum" and not elegivel):
         return resposta("indisponivel", motivo="Perfil sem regra ou elegibilidade declarada.")
     if pagamento == "dinheiro" and perfil == "comum" and all(t == "onibus" for t in tipos):

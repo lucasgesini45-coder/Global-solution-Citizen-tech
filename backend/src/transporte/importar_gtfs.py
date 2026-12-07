@@ -318,6 +318,7 @@ def importar_gtfs(
 
         # 8. frequencies.txt (GT-04)
         viagens_finais = []
+        frequencias = {}
         if "frequencies.txt" in arquivos_no_zip:
             with z.open("frequencies.txt") as f:
                 reader = csv.DictReader(io.TextIOWrapper(f, encoding="utf-8-sig"))
@@ -333,8 +334,17 @@ def importar_gtfs(
                     if headway <= 0 or end_s <= start_s:
                         con.close()
                         raise ValueError(f"Frequência inválida na viagem {tid}")
+                    intervalos = frequencias.setdefault(tid, [])
+                    if any(start_s < fim and end_s > ini for ini, fim, _ in intervalos):
+                        con.close()
+                        raise ValueError(f"Intervalos de frequência sobrepostos: {tid}")
+                    seq_freq = sum(n for _, _, n in intervalos)
+                    quantidade = (end_s-start_s+headway-1)//headway
+                    if quantidade > 10000 or seq_freq+quantidade > 10000:
+                        con.close()
+                        raise ValueError(f"Expansão de frequência excessiva: {tid}")
+                    intervalos.append((start_s,end_s,quantidade))
                     t = start_s
-                    seq_freq = 0
                     while t < end_s:
                         viagens_finais.append({
                             "id": f"{tid}_freq_{seq_freq}",
@@ -348,8 +358,8 @@ def importar_gtfs(
                         })
                         t += headway
                         seq_freq += 1
-        else:
-            for tid, v in viagens_processadas.items():
+        for tid, v in viagens_processadas.items():
+            if tid not in frequencias:
                 viagens_finais.append({
                     "id": tid,
                     "linha_id": v["linha_id"],

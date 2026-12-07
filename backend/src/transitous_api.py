@@ -155,6 +155,17 @@ def _etapas(viagem):
             "embarque": inicio.isoformat() if inicio else None,
             "desembarque": fim.isoformat() if fim else None,
             "tempo_min": round(duracao / 60) if duracao is not None else None,
+            "duracao_segundos": duracao,
+            "paradas": [{"nome": p["name"], "lat": p["lat"], "lon": p["lon"]}
+                        for p in (leg.get("intermediateStops") or []) if isinstance(p, dict)
+                        and p.get("name") and _numero(abs(p.get("lat"))) is not None
+                        and _numero(abs(p.get("lon"))) is not None] if False else [
+                            {"nome": p["name"], "lat": p["lat"], "lon": p["lon"]}
+                            for p in (leg.get("intermediateStops") or []) if isinstance(p, dict)
+                            and p.get("name") and type(p.get("lat")) in (int,float)
+                            and type(p.get("lon")) in (int,float)
+                            and -90 <= p["lat"] <= 90 and -180 <= p["lon"] <= 180],
+
             "distancia_m": _numero(leg.get("distance")),
             "destino_linha": leg.get("headsign") or None,
             "horario_tipo": "tempo_real" if leg.get("realTime") is True else (
@@ -163,6 +174,30 @@ def _etapas(viagem):
             "geometria_disponivel": len(geometria) >= 2,
         })
     return etapas, "cronologia_consistente" if completos and etapas else "parcial"
+
+
+def detalhes_temporais(etapas):
+    """Deriva intervalos exclusivamente de horários informados pelo provedor."""
+    if not etapas:
+        return {"partida":None,"chegada":None,"espera_segundos":None,
+                "caminhada_segundos":None,"transferencias":[]}
+    inicios = [_horario(e.get("embarque")) for e in etapas]
+    fins = [_horario(e.get("desembarque")) for e in etapas]
+    intervalos = [(b-a).total_seconds() if a and b and b >= a else None
+                  for a,b in zip(fins,inicios[1:])]
+    caminhada = [e.get("duracao_segundos") for e in etapas if e.get("modal")=="WALK"]
+    indices = [i for i,e in enumerate(etapas) if e.get("modal") in MODOS_ONIBUS | MODOS_FERROVIARIOS]
+    transferencias=[]
+    for i,j in zip(indices,indices[1:]):
+        a,b=etapas[i],etapas[j]
+        inicio,fim=fins[i],inicios[j]
+        transferencias.append({"desembarque":a.get("para"),"embarque":b.get("de"),
+                               "linha_anterior":a.get("linha"),"linha_seguinte":b.get("linha"),
+                               "intervalo_segundos":(fim-inicio).total_seconds() if inicio and fim and fim>=inicio else None})
+    return {"partida":etapas[0].get("embarque"),"chegada":etapas[-1].get("desembarque"),
+            "espera_segundos":sum(intervalos) if all(x is not None for x in intervalos) and all(inicios) and all(fins) else None,
+            "caminhada_segundos":sum(caminhada) if all(_numero(x) is not None for x in caminhada) else None,
+            "transferencias":transferencias}
 
 
 def _trechos_viagem(viagem: dict) -> list[dict]:
@@ -359,6 +394,7 @@ def consultar_transitous(origem, destino, modal: str, priorizar_menos_caminhada:
             "seguranca": {"status": "nao_verificada", "exposicao": None},
             "trajeto": trajeto, "trechos": trechos,
             "etapas": etapas, "validacao_horarios": validacao,
+            **detalhes_temporais(etapas),
             "geometria_completa": not faltam_trechos,
             "busca_ampliada": busca_ampliada,
             "caminhada_m": caminhada_m,

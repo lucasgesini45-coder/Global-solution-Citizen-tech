@@ -2,7 +2,8 @@
 import json
 from datetime import datetime, timedelta, time as hora
 from pathlib import Path
-from time import sleep
+from time import sleep, perf_counter
+import math
 from zoneinfo import ZoneInfo
 from unittest.mock import patch
 import unicodedata
@@ -75,8 +76,10 @@ def main():
             evidencia["coordenadas_provisorias"] = {"origem":a[0],"destino":b[0]}
             pedido = RotaRealPedido(origem=a[0], destino=b[0], modal=modal, partida=partida,
                                    pagamento="top" if categoria=="intermunicipal" else "bilhete_unico", perfil_tarifario="comum")
+            inicio_medicao = perf_counter()
             with patch.object(transitous_api, "_json_http", side_effect=capturar):
                 resposta = rota_real(pedido)
+            evidencia["latencia_backend_segundos"] = round(perf_counter()-inicio_medicao,3)
             evidencia["resposta_app"] = resposta
             alternativas = resposta.get("alternativas", [])
             evidencia["verificacoes"] = {
@@ -97,11 +100,16 @@ def main():
             evidencia.update(status="bloqueada", erro=f"{type(exc).__name__}: {exc}")
         (PASTA/f"{id_}.json").write_text(json.dumps(evidencia, ensure_ascii=False, indent=2),encoding="utf-8")
         resumo={k:evidencia[k] for k in ("id","status","categoria","partida_solicitada")}
-        resumo.update({k:evidencia[k] for k in ("erro","verificacoes") if k in evidencia})
+        resumo.update({k:evidencia[k] for k in ("erro","verificacoes","latencia_backend_segundos") if k in evidencia})
         resultados.append(resumo)
         print(json.dumps(resumo, ensure_ascii=False),flush=True)
         sleep(2)
     (PASTA/"resumo.json").write_text(json.dumps(resultados,ensure_ascii=False,indent=2),encoding="utf-8")
+    tempos=sorted(r["latencia_backend_segundos"] for r in resultados if "latencia_backend_segundos" in r)
+    metricas={"amostras_sucesso":len(tempos),"p95_segundos":tempos[math.ceil(.95*len(tempos))-1] if tempos else None,
+              "meta_segundos":5,"observacao":"Amostra pequena; mede backend com provedor real, sem geocodificação."}
+    (PASTA/"metricas.json").write_text(json.dumps(metricas,ensure_ascii=False,indent=2),encoding="utf-8")
+    print(json.dumps(metricas,ensure_ascii=False),flush=True)
     print(f"Consultas reais com resposta: {sum(r['status']=='consulta_real_pendente_revisao' for r in resultados)}/12. Aprovação independente pendente.",flush=True)
 
 if __name__=="__main__":

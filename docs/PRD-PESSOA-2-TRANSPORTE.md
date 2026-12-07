@@ -7,7 +7,7 @@
 | Versão | 1.0 |
 | Data | 07/12/2026 |
 | Responsável | Pessoa 2 |
-| Status | Desenvolvimento |
+| Status | Auditoria final em andamento — ver relatório |
 | Prioridade | Alta |
 | Escopo inicial | São Paulo e região metropolitana |
 
@@ -358,5 +358,7 @@ Relatório final obrigatório: funcionalidades implementadas, arquivos modificad
 
 ## Resultado esperado
 Concluir as cinco pendências da Pessoa 2, tornando o módulo funcional, confiável, testado e demonstrável na Global Solution.
+
+**Atualização de auditoria (07/12/2026):** consulte [auditoria-final-pessoa2.md](auditoria-final-pessoa2.md) para evidências e pendências reais. O checklist original permanece como critérios de aceite, não como declaração de conclusão.
 
 **Nota:** este PRD foi elaborado com base nas informações fornecidas; arquitetura, fontes e cenários são propostas sujeitas à auditoria. Nenhuma nova implementação ou homologação é declarada concluída.

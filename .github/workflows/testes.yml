@@ -27,9 +27,18 @@ jobs:
       - name: Instalar dependencias backend
         run: |
           python -m pip install --upgrade pip
-          python -m pip install -r backend/requirements.txt
+          python -m pip install -r backend/requirements.txt coverage
       - name: Testes backend
-        run: python -m pytest backend/tests -v
+        run: |
+          python -m coverage run --source=backend.src -m pytest backend/tests -v
+          python -m coverage report --include="*/transitous_api.py,*/enderecos_api.py,*/tarifas_reais.py,*/tarifas_artesp.py,*/integracoes_artesp.py,*/transporte/cobertura.py,*/transporte/atualizacao.py,*/transporte/importar_gtfs.py" --show-missing
+          python -m coverage json -o cobertura-testes.json
+      - name: Publicar cobertura
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: cobertura-testes
+          path: cobertura-testes.json
       - name: Typecheck frontend
         working-directory: frontend
         run: |
