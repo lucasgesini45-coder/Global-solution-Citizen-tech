@@ -156,16 +156,14 @@ def _etapas(viagem):
             "desembarque": fim.isoformat() if fim else None,
             "tempo_min": round(duracao / 60) if duracao is not None else None,
             "duracao_segundos": duracao,
-            "paradas": [{"nome": p["name"], "lat": p["lat"], "lon": p["lon"]}
-                        for p in (leg.get("intermediateStops") or []) if isinstance(p, dict)
-                        and p.get("name") and _numero(abs(p.get("lat"))) is not None
-                        and _numero(abs(p.get("lon"))) is not None] if False else [
-                            {"nome": p["name"], "lat": p["lat"], "lon": p["lon"]}
-                            for p in (leg.get("intermediateStops") or []) if isinstance(p, dict)
-                            and p.get("name") and type(p.get("lat")) in (int,float)
-                            and type(p.get("lon")) in (int,float)
-                            and -90 <= p["lat"] <= 90 and -180 <= p["lon"] <= 180],
-
+            "paradas": [
+                {"nome": p["name"], "lat": p["lat"], "lon": p["lon"]}
+                for p in (leg.get("intermediateStops") or [])
+                if isinstance(p, dict) and p.get("name")
+                and type(p.get("lat")) in (int, float)
+                and type(p.get("lon")) in (int, float)
+                and -90 <= p["lat"] <= 90 and -180 <= p["lon"] <= 180
+            ],
             "distancia_m": _numero(leg.get("distance")),
             "destino_linha": leg.get("headsign") or None,
             "horario_tipo": "tempo_real" if leg.get("realTime") is True else (

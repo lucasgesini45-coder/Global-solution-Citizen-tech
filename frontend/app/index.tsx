@@ -378,7 +378,7 @@ export default function Home(){
                   <Text style={{color:"#60768f",fontSize:11}}>{t.tempo_min==null?"Duração não informada":t.tempo_min+" min"}</Text>
                 </View>
                 <Text numberOfLines={mostrarDetalhes?undefined:3} style={{color:"#526a82",fontSize:12,marginTop:6,lineHeight:18}}>
-                  {walk?"Caminhe de "+(t.de||"local não informado")+" até "+t.para:bus?"Pegue o ônibus em "+(t.de||"local não informado")+" e desça em "+t.para:"Embarque em "+(t.de||"local não informado")+" e desça em "+(t.para||"local não informado")}
+                  {walk?"Caminhe de "+(t.de||"local não informado")+" até "+(t.para||"local não informado"):bus?"Pegue o ônibus em "+(t.de||"local não informado")+" e desça em "+(t.para||"local não informado"):"Embarque em "+(t.de||"local não informado")+" e desça em "+(t.para||"local não informado")}
                 </Text>
                 {!!t.operador&&<Text style={{fontSize:11,color:"#60768f"}}>Operador: {t.operador}</Text>}
                 <Text style={{fontSize:11,color:"#60768f"}}>Partida: {t.embarque||"não informada"} · Chegada: {t.desembarque||"não informada"} ({t.horario_tipo==="tempo_real"?"tempo real":t.horario_tipo==="programado"?"programado":"tipo de horário não informado"})</Text>
