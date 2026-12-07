@@ -138,6 +138,9 @@ class RotaRealPedido(BaseModel):
     modal: str = "ape"
     evitar_escadas: bool = False
     priorizar_menos_caminhada: bool = False
+    pagamento: str | None = None
+    perfil_tarifario: str = "comum"
+    elegibilidade_declarada: bool = False
 
 
 @router.post("/rotas/reais")
@@ -150,6 +153,11 @@ def rota_real(pedido: RotaRealPedido):
             pedido.origem, pedido.destino, pedido.modal,
             priorizar_menos_caminhada=pedido.priorizar_menos_caminhada,
         )
+        from .rotas.tarifas_reais import calcular_tarifa_real
+        tarifa = calcular_tarifa_real(resultado.get("etapas", []), pedido.pagamento,
+                                      pedido.perfil_tarifario, pedido.elegibilidade_declarada)
+        resultado["tarifa"] = tarifa
+        resultado["tarifa_centavos"] = tarifa["total_centavos"]
         resultado["acessibilidade"] = {
             "status": "NAO_VERIFICADA",
             "solicitou_sem_degraus": pedido.evitar_escadas,
