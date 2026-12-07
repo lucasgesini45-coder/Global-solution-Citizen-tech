@@ -1,0 +1,47 @@
+name: Frontend Pessoa 2 - Chromium
+on:
+  pull_request:
+    paths:
+      - 'frontend/**'
+      - '.github/workflows/frontend-pessoa2.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  navegador:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - name: Compilar Expo Web
+        working-directory: frontend
+        env:
+          EXPO_PUBLIC_API_URL: http://127.0.0.1:8000
+          CI: 'true'
+        run: |
+          npm ci
+          npx tsc --noEmit
+          npx expo export --platform web --output-dir dist
+      - name: Instalar Chromium
+        run: |
+          python -m pip install playwright==1.52.0
+          python -m playwright install --with-deps chromium
+      - name: Testar fluxo de transporte e capturar interface
+        run: |
+          python -m http.server 4173 --bind 127.0.0.1 --directory frontend/dist > /tmp/citizen-web.log 2>&1 &
+          SERVER_PID=$!
+          trap 'kill "$SERVER_PID" || true' EXIT
+          for i in $(seq 1 20); do curl -fsS http://127.0.0.1:4173/ >/dev/null && break; sleep 1; done
+          python frontend/tests/e2e_transporte.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: evidencias-frontend-pessoa2
+          path: evidencias-frontend/
+          if-no-files-found: warn

@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useState, useRef } from "react";
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet,
  Text as RNText, TextInput, View, Platform, useWindowDimensions } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
@@ -33,6 +33,17 @@ const transportes: {id:Modal;nome:string;icone:Icon}[] = [
  {id:"onibus",nome:"Ônibus",icone:"bus-outline"},
  {id:"ape",nome:"A pé",icone:"walk-outline"},
 ];
+const horarioBR=(valor?:string|null)=>{
+ if(!valor||!/(Z|[+-]\d\d:\d\d)$/.test(valor))return "não informado";
+ const data=new Date(valor);
+ if(!Number.isFinite(data.getTime()))return "não informado";
+ return data.toLocaleString("pt-BR",{timeZone:"America/Sao_Paulo",day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"});
+};
+const moeda=(centavos:number)=>"R$ "+(centavos/100).toFixed(2).replace(".",",");
+const tarifaConfirmada=(r:Resultado)=>Number.isFinite(r.tarifa_centavos)&&r.tarifa_centavos!>=0&&
+ (r.tarifa?.status==="confirmada"||(!r.tarifa&&r.modal==="ape"&&r.tarifa_centavos===0));
+const textoTarifa=(r:Resultado)=>tarifaConfirmada(r)?(r.tarifa_centavos===0?"Gratuito":moeda(r.tarifa_centavos!)):
+ r.tarifa?.status==="parcial"?"Tarifa parcial / condicionada":"Tarifa não confirmada";
 const sugestoesChat=["Como emitir cartão?","Quem tem direito à gratuidade?","Quais são meus direitos?","Como funciona a integração?"];
 
 function Icone({name,color="#5e62bd",size=20}:{name:Icon;color?:string;size?:number}) {
@@ -55,11 +66,13 @@ function CampoEndereco({titulo,valor,mudar,selecionar,escolhido,placeholder}:{
        const resp=await fetch(API+"/enderecos/sugestoes?q="+encodeURIComponent(valor.trim()),{signal:controller.signal});
        if(!resp.ok){
          const detalhe=await resp.json().catch(()=>null);
+         if(controller.signal.aborted)return;
          setLista([]);
          setMensagem(resp.status===429?"Muitas pesquisas seguidas. Tente novamente em alguns segundos.":(detalhe?.detail||"Não foi possível consultar os endereços. Confira o backend."));
          return;
        }
        const data=await resp.json();
+       if(controller.signal.aborted)return;
        setLista(Array.isArray(data.resultados)?data.resultados.filter((p:Endereco)=>Number.isFinite(p.lat)&&Number.isFinite(p.lon)).slice(0,8):[]);
        if(!data.resultados?.length)setMensagem("Nenhum endereço encontrado. Experimente informar rua e bairro ou cidade.");
      }catch(e){if(!controller.signal.aborted){setLista([]);setMensagem("Não foi possível acessar a busca em "+API+". Verifique se a API está iniciada.");}}
@@ -103,6 +116,18 @@ export default function Home(){
  const [origemGeo,setOrigemGeo]=useState<Endereco|null>(null);const [destinoGeo,setDestinoGeo]=useState<Endereco|null>(null);
  const [localizando,setLocalizando]=useState(false);const [carregando,setCarregando]=useState(false);
  const [erro,setErro]=useState("");const [resultado,setResultado]=useState<Resultado|null>(null);
+ const requisicao=useRef<AbortController|null>(null);
+ const versaoRota=useRef(0);
+ const [alternativaSelecionada,setAlternativaSelecionada]=useState(0);
+ const [todasAlternativas,setTodasAlternativas]=useState(false);
+ const invalidarRota=()=>{
+   versaoRota.current++;
+   requisicao.current?.abort();
+   requisicao.current=null;
+   setCarregando(false);setResultado(null);setErro("");
+   setAlternativaSelecionada(0);setTodasAlternativas(false);
+ };
+ useEffect(()=>()=>{requisicao.current?.abort();},[]);
  const [chatTexto,setChatTexto]=useState("");const [chat,setChat]=useState<{autor:"pessoa"|"agente";texto:string;fonte?:string;aviso?:string;sugestoes?:string[]}[]>([]);
  const [chatCarregando,setChatCarregando]=useState(false);
  const [demo,setDemo]=useState<RespostaDemo|null>(null);
@@ -118,7 +143,7 @@ export default function Home(){
  const [filtro,setFiltro]=useState("mais_rapido");
  const alternativas=resultado?.alternativas||[];
  const valorComparacao=(r:Resultado):number|null=>{
-   if(filtro==="mais_economico")return r.tarifa?.status==="confirmada"?r.tarifa_centavos:null;
+   if(filtro==="mais_economico")return tarifaConfirmada(r)?r.tarifa_centavos:null;
    if(filtro==="menos_caminhada")return r.caminhada_m??null;
    if(filtro==="menos_baldeacoes")return r.baldeacoes??null;
    return r.duracao_segundos??r.tempo_min*60;
@@ -137,41 +162,47 @@ export default function Home(){
  const bbox=[lon-.06,lat-.06,lon+.06,lat+.06].join("%2C");
  const preview="https://www.openstreetmap.org/export/embed.html?bbox="+bbox+"&layer=mapnik";
 
- const atualizarOrigem=(t:string)=>{setOrigem(t);setOrigemGeo(null);setResultado(null);setErro("");};
+ const atualizarOrigem=(t:string)=>{setOrigem(t);setOrigemGeo(null);invalidarRota();};
  const marcarNoMapa=(lat:number,lon:number)=>{
    const tipo=selecionarNoMapa;
    if(!tipo||!Number.isFinite(lat)||!Number.isFinite(lon))return;
    const ponto:Endereco={nome:"Ponto marcado no mapa ("+lat.toFixed(5)+", "+lon.toFixed(5)+")",lat,lon,fonte:"Positron / coordenadas selecionadas"};
    if(tipo==="origem"){setOrigem(ponto.nome);setOrigemGeo(ponto);}else{setDestino(ponto.nome);setDestinoGeo(ponto);}
-   setSelecionarNoMapa(null);setResultado(null);setErro("");
+   setSelecionarNoMapa(null);invalidarRota();
  };
- const atualizarDestino=(t:string)=>{setDestino(t);setDestinoGeo(null);setResultado(null);setErro("");};
+ const atualizarDestino=(t:string)=>{setDestino(t);setDestinoGeo(null);invalidarRota();};
  async function obterPosicao(){
+   const versao=versaoRota.current;
    setLocalizando(true);setErro("");
    try{
      const p=await Location.requestForegroundPermissionsAsync();
      if(p.status!=="granted"){setErro("Permissão de localização negada. Informe sua origem.");return;}
      const loc=await Location.getCurrentPositionAsync({accuracy:Location.Accuracy.Balanced});
      const e={nome:"Minha localização",lat:loc.coords.latitude,lon:loc.coords.longitude,fonte:"GPS"};
-     setOrigem(e.nome);setOrigemGeo(e);setResultado(null);
+     if(versao===versaoRota.current){setOrigem(e.nome);setOrigemGeo(e);invalidarRota();}
    }catch{setErro("Não foi possível acessar sua localização.");}
    finally{setLocalizando(false);}
  }
  async function planejar(){
-   setErro("");setResultado(null);
+   invalidarRota();
    if(!origemGeo || !destinoGeo){setErro("Selecione um endereço sugerido nos dois campos para calcular a rota.");return;}
+   const controller=new AbortController();
+   requisicao.current=controller;
+   const versao=versaoRota.current;
    setCarregando(true);
    try{
-     const r=await fetch(API+"/rotas/reais",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({
+     const r=await fetch(API+"/rotas/reais",{signal:controller.signal,method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({
        origem:{lat:origemGeo.lat,lon:origemGeo.lon},destino:{lat:destinoGeo.lat,lon:destinoGeo.lon},modal,
        evitar_escadas:evitarEscadas,priorizar_menos_caminhada:menosCaminhada,
        pagamento,perfil_tarifario:perfil,elegibilidade_declarada:elegivel,
      })});
      const data=await r.json().catch(()=>({}));
-     if(!r.ok)throw new Error(data.detail||"Serviço de rotas indisponível.");
-     setResultado(data);
-   }catch(e){setErro(e instanceof Error?e.message:"Não foi possível calcular a rota.");}
-   finally{setCarregando(false);}
+     if(!r.ok)throw new Error(typeof data.detail==="string"?data.detail:"Serviço de rotas indisponível.");
+     if(!data||typeof data.fonte!=="string"||!Number.isFinite(data.tempo_min)||data.tempo_min<0||!Array.isArray(data.trajeto))
+       throw new Error("O serviço retornou um trajeto em formato inválido.");
+     if(versao===versaoRota.current&&!controller.signal.aborted)setResultado(data);
+   }catch(e){if(versao===versaoRota.current&&!controller.signal.aborted)setErro(e instanceof Error?e.message:"Não foi possível calcular a rota.");}
+   finally{if(versao===versaoRota.current){requisicao.current=null;setCarregando(false);}}
  }
  async function executarDemo(){
    if(demoCarregando)return;
@@ -195,6 +226,7 @@ export default function Home(){
  async function perguntar(pergunta=chatTexto){
    const texto=pergunta.trim();
    if(!texto || chatCarregando)return;
+   const versao=versaoRota.current;
    setChatTexto("");
    setChat(c=>[...c,{autor:"pessoa",texto}]);
    setChatCarregando(true);
@@ -216,7 +248,8 @@ export default function Home(){
        const detail=typeof data.detail==="string"?data.detail:"Não foi possível acessar o agente.";
        throw new Error(detail);
      }
-     if(data.rota && Array.isArray(data.rota.trajeto) && Array.isArray(data.rota.trechos)){
+     if(versao===versaoRota.current&&!requisicao.current&&data.rota && Array.isArray(data.rota.trajeto) && Array.isArray(data.rota.trechos)){
+       setAlternativaSelecionada(0);setTodasAlternativas(false);
        setResultado(data.rota);
        setErro("");
      }
@@ -261,18 +294,18 @@ export default function Home(){
          </View>
          <PainelRolavel mobile={mobile} id="citizen-search-scroll">
            <View style={v.modeBar}>
-             <Pressable onPress={()=>{setModal("todos");setResultado(null);setErro("");}} style={[v.modeItem,modal==="todos"&&v.modeActive]} accessibilityRole="button" accessibilityState={{selected:modal==="todos"}}><Text style={[v.modeText,modal==="todos"&&v.modeTextActive]}>Todos</Text></Pressable>
-             {transportes.map(t=><Pressable key={t.id} onPress={()=>{setModal(t.id);setResultado(null);setErro("");}} style={[v.modeItem,modal===t.id&&v.modeActive]} accessibilityRole="button" accessibilityState={{selected:modal===t.id}}>
-               <Icone name={t.icone} size={15} color={modal===t.id?"#0069d2":"#667c92"}/><Text style={[v.modeText,modal===t.id&&v.modeTextActive]}>{t.id==="ferroviario"?"Metrô":t.nome}</Text>
+             <Pressable onPress={()=>{setModal("todos");invalidarRota();}} style={[v.modeItem,modal==="todos"&&v.modeActive]} accessibilityRole="button" accessibilityState={{selected:modal==="todos"}}><Text style={[v.modeText,modal==="todos"&&v.modeTextActive]}>Todos</Text></Pressable>
+             {transportes.map(t=><Pressable key={t.id} onPress={()=>{setModal(t.id);invalidarRota();}} style={[v.modeItem,modal===t.id&&v.modeActive]} accessibilityRole="button" accessibilityState={{selected:modal===t.id}}>
+               <Icone name={t.icone} size={15} color={modal===t.id?"#0069d2":"#667c92"}/><Text style={[v.modeText,modal===t.id&&v.modeTextActive]}>{t.id==="ferroviario"?"Metrô / trem":t.nome}</Text>
              </Pressable>)}
            </View>
            <View style={v.addresses}>
-             <CampoEndereco titulo="ORIGEM" valor={origem} escolhido={origemGeo} mudar={atualizarOrigem} selecionar={e=>{setOrigem(e.nome);setOrigemGeo(e);setResultado(null);}} placeholder="Informe seu ponto de partida"/>
+             <CampoEndereco titulo="ORIGEM" valor={origem} escolhido={origemGeo} mudar={atualizarOrigem} selecionar={e=>{setOrigem(e.nome);setOrigemGeo(e);invalidarRota();}} placeholder="Informe seu ponto de partida"/>
              <View style={v.middleActions}>
                <Pressable onPress={obterPosicao} style={v.smallAction} accessibilityLabel="Usar minha localização">{localizando?<ActivityIndicator size="small" color="#0069d2"/>:<Icone name="locate-outline" color="#0069d2" size={17}/>}</Pressable>
-               <Pressable onPress={()=>{setOrigem(destino);setDestino(origem);setOrigemGeo(destinoGeo);setDestinoGeo(origemGeo);setResultado(null);setErro("");}} style={v.smallAction} accessibilityLabel="Inverter origem e destino"><Icone name="swap-vertical-outline" color="#0069d2" size={17}/></Pressable>
+               <Pressable onPress={()=>{setOrigem(destino);setDestino(origem);setOrigemGeo(destinoGeo);setDestinoGeo(origemGeo);invalidarRota();}} style={v.smallAction} accessibilityLabel="Inverter origem e destino"><Icone name="swap-vertical-outline" color="#0069d2" size={17}/></Pressable>
              </View>
-             <CampoEndereco titulo="DESTINO" valor={destino} escolhido={destinoGeo} mudar={atualizarDestino} selecionar={e=>{setDestino(e.nome);setDestinoGeo(e);setResultado(null);}} placeholder="Para onde você quer ir?"/>
+             <CampoEndereco titulo="DESTINO" valor={destino} escolhido={destinoGeo} mudar={atualizarDestino} selecionar={e=>{setDestino(e.nome);setDestinoGeo(e);invalidarRota();}} placeholder="Para onde você quer ir?"/>
              <View style={{flexDirection:"row",gap:8,flexWrap:"wrap",marginTop:8}}>
                <Pressable onPress={()=>setSelecionarNoMapa(t=>t==="origem"?null:"origem")} accessibilityRole="button" style={{backgroundColor:selecionarNoMapa==="origem"?"#d5eaff":"#f0f5fa",borderRadius:12,padding:10,flexGrow:1}}>
                  <Text style={{color:"#0069d2",fontSize:11,fontWeight:"600"}}>{selecionarNoMapa==="origem"?"Cancelar origem":"Marcar origem no mapa"}</Text>
@@ -284,11 +317,11 @@ export default function Home(){
            </View>
            <View style={{marginTop:15,gap:9}}>
              <Text style={{fontSize:12,fontWeight:"600",color:"#445b74"}}>Preferências de mobilidade</Text>
-             <Pressable onPress={()=>setMenosCaminhada(x=>!x)} accessibilityRole="checkbox" accessibilityState={{checked:menosCaminhada}} style={{flexDirection:"row",alignItems:"center",gap:9,minHeight:35}}>
+             <Pressable onPress={()=>{setMenosCaminhada(x=>!x);invalidarRota();}} accessibilityRole="checkbox" accessibilityState={{checked:menosCaminhada}} style={{flexDirection:"row",alignItems:"center",gap:9,minHeight:35}}>
                <Icone name={menosCaminhada?"checkbox":"square-outline"} size={20} color="#0069d2"/>
                <Text style={{color:"#425a73",fontSize:12}}>Priorizar menos caminhada</Text>
              </Pressable>
-             <Pressable onPress={()=>setEvitarEscadas(x=>!x)} accessibilityRole="checkbox" accessibilityState={{checked:evitarEscadas}} style={{flexDirection:"row",alignItems:"center",gap:9,minHeight:35}}>
+             <Pressable onPress={()=>{setEvitarEscadas(x=>!x);invalidarRota();}} accessibilityRole="checkbox" accessibilityState={{checked:evitarEscadas}} style={{flexDirection:"row",alignItems:"center",gap:9,minHeight:35}}>
                <Icone name={evitarEscadas?"checkbox":"square-outline"} size={20} color="#0069d2"/>
                <Text style={{color:"#425a73",fontSize:12}}>Preciso de percurso sem escadas</Text>
              </Pressable>
@@ -297,12 +330,12 @@ export default function Home(){
            {modal!=="ape"&&<View style={{marginTop:15,gap:8}}>
              <Text style={{fontSize:12,fontWeight:"600",color:"#445b74"}}>Pagamento e perfil tarifário</Text>
              <View style={{flexDirection:"row",flexWrap:"wrap",gap:6}}>
-               {([ [null,"Não informar"],["dinheiro","Dinheiro"],["bilhete_unico","Bilhete Único"],["top","Cartão TOP"],["top_bilhete_unico","TOP + Bilhete Único"] ] as const).map(([id,nome])=><Pressable key={nome} disabled={carregando} accessibilityRole="button" accessibilityState={{selected:pagamento===id}} onPress={()=>{setPagamento(id);setResultado(null);}} style={[v.modeItem,pagamento===id&&v.modeActive]}><Text style={v.modeText}>{nome}</Text></Pressable>)}
+               {([ [null,"Não informar"],["dinheiro","Dinheiro"],["bilhete_unico","Bilhete Único"],["top","Cartão TOP"],["top_bilhete_unico","TOP + Bilhete Único"] ] as const).map(([id,nome])=><Pressable key={nome} disabled={carregando} accessibilityRole="button" accessibilityState={{selected:pagamento===id}} onPress={()=>{setPagamento(id);invalidarRota();}} style={[v.modeItem,pagamento===id&&v.modeActive]}><Text style={v.modeText}>{nome}</Text></Pressable>)}
              </View>
              <View style={{flexDirection:"row",flexWrap:"wrap",gap:6}}>
-               {([["comum","Comum"],["estudante","Estudante"],["vale_transporte","Vale-transporte"]]).map(([id,nome])=><Pressable key={id} disabled={carregando} accessibilityRole="button" accessibilityState={{selected:perfil===id}} onPress={()=>{setPerfil(id);setElegivel(false);setResultado(null);}} style={[v.modeItem,perfil===id&&v.modeActive]}><Text style={v.modeText}>{nome}</Text></Pressable>)}
+               {([["comum","Comum"],["estudante","Estudante"],["vale_transporte","Vale-transporte"]]).map(([id,nome])=><Pressable key={id} disabled={carregando} accessibilityRole="button" accessibilityState={{selected:perfil===id}} onPress={()=>{setPerfil(id);setElegivel(false);invalidarRota();}} style={[v.modeItem,perfil===id&&v.modeActive]}><Text style={v.modeText}>{nome}</Text></Pressable>)}
              </View>
-             {perfil!=="comum"&&<Pressable disabled={carregando} accessibilityRole="checkbox" accessibilityState={{checked:elegivel}} onPress={()=>{setElegivel(x=>!x);setResultado(null);}}><Text style={{fontSize:12,color:"#445b74"}}>{elegivel?"☑":"☐"} Declaro possuir o benefício e créditos elegíveis.</Text></Pressable>}
+             {perfil!=="comum"&&<Pressable disabled={carregando} accessibilityRole="checkbox" accessibilityState={{checked:elegivel}} onPress={()=>{setElegivel(x=>!x);invalidarRota();}}><Text style={{fontSize:12,color:"#445b74"}}>{elegivel?"☑":"☐"} Declaro possuir o benefício e créditos elegíveis.</Text></Pressable>}
              <Text style={{fontSize:11,color:"#60768f"}}>O cálculo considera uma nova viagem sem integrações anteriores. Valores dependem das regras verificadas.</Text>
            </View>}
            {!!erro&&<View style={v.warning}><Icone name="information-circle-outline" size={17} color="#94602c"/><Text style={v.warningText}>{erro}</Text></View>}
@@ -328,8 +361,8 @@ export default function Home(){
          </View>
          <View style={v.mapBottom}>
            <Icone name="information-circle-outline" color="#63778c" size={17}/>
-           {resultado?.geometria_completa===false&&<Text style={{fontSize:12,color:"#825c24",padding:8}}>Mapa parcial: há etapas sem traçado fornecido. Consulte as instruções e sinalização da estação; não há ligação desenhada artificialmente.</Text>}
-           <Text style={v.mapBottomText}>{resultado?"Trajeto calculado a partir dos dados de "+resultado.fonte+". Consulte as etapas e confira horários antes de sair.":"Selecione origem e destino e clique em Encontrar trajeto. O percurso só aparece quando o provedor retornar a geometria real."}</Text>
+           <View style={{flex:1,minWidth:0}}>{resultado?.geometria_completa===false&&<Text style={{fontSize:12,color:"#825c24",marginBottom:5}}>Mapa parcial: há etapas sem traçado fornecido. Consulte as instruções e sinalização da estação; não há ligação desenhada artificialmente.</Text>}
+           <Text style={v.mapBottomText}>{resultado?"Trajeto calculado a partir dos dados de "+resultado.fonte+". Consulte as etapas e confira horários antes de sair.":"Selecione origem e destino e clique em Encontrar trajeto. O percurso só aparece quando o provedor retornar a geometria real."}</Text></View>
          </View>
        </View>
 
@@ -341,21 +374,23 @@ export default function Home(){
            <View style={{flexDirection:"row",flexWrap:"wrap",gap:6}}>
              {([["mais_rapido","Mais rápido"],["mais_economico","Menor tarifa confirmada"],["menos_caminhada","Menos caminhada"],["menos_baldeacoes","Menos baldeações"]]).map(([id,nome])=><Pressable key={id} accessibilityRole="button" accessibilityState={{selected:filtro===id}} onPress={()=>setFiltro(id)} style={[v.modeItem,filtro===id&&v.modeActive]}><Text style={v.modeText}>{nome}</Text></Pressable>)}
            </View>
-           {ordenadas.map((rota,i)=><Pressable key={alternativas.indexOf(rota)} accessibilityRole="button" onPress={()=>setResultado({...rota,alternativas})} style={{borderWidth:1,borderColor:resultado.etapas===rota.etapas?"#0069d2":"#dbe4ee",borderRadius:10,padding:10}}>
+           {(todasAlternativas?ordenadas:ordenadas.slice(0,3)).map(rota=><Pressable key={alternativas.indexOf(rota)} accessibilityRole="button" accessibilityState={{selected:alternativaSelecionada===alternativas.indexOf(rota)}} onPress={()=>{setResultado({...rota,alternativas});setAlternativaSelecionada(alternativas.indexOf(rota));}} style={{borderWidth:1,borderColor:alternativaSelecionada===alternativas.indexOf(rota)?"#0069d2":"#dbe4ee",backgroundColor:alternativaSelecionada===alternativas.indexOf(rota)?"#eef6ff":"#fff",borderRadius:10,padding:10}}>
              <Text style={{fontWeight:"700",color:"#1d2633"}}>Alternativa {alternativas.indexOf(rota)+1} · {rota.tempo_min} min</Text>
-             <Text style={{fontSize:12,color:"#526a82"}}>{rota.tarifa_centavos==null?"Tarifa indisponível":("R$ "+(rota.tarifa_centavos/100).toFixed(2).replace(".",","))} · {rota.caminhada_m==null?"Caminhada não informada":rota.caminhada_m+" m a pé"} · {rota.baldeacoes==null?"Baldeações não informadas":rota.baldeacoes+" baldeação(ões)"}</Text>
+             <Text style={{fontSize:12,color:"#526a82"}}>{textoTarifa(rota)} · {rota.caminhada_m==null?"Caminhada não informada":rota.caminhada_m+" m a pé"} · {rota.baldeacoes==null?"Baldeações não informadas":rota.baldeacoes+" baldeação(ões)"}</Text>
              {(rota.classificacoes||[]).includes(filtro)&&<Text style={{fontSize:11,color:"#0069d2"}}>Melhor neste critério entre opções com dados disponíveis</Text>}
            </Pressable>)}
+           {ordenadas.length>3&&<Pressable accessibilityRole="button" accessibilityState={{expanded:todasAlternativas}} onPress={()=>setTodasAlternativas(x=>!x)} style={v.detailsToggle}><Text style={v.detailsToggleText}>{todasAlternativas?"Mostrar menos alternativas":"Ver todas as "+ordenadas.length+" alternativas"}</Text></Pressable>}
            {!ordenadas.some(r=>(r.classificacoes||[]).includes(filtro))&&<Text style={{fontSize:11,color:"#825c24"}}>Não há dados confirmados para comparar este critério.</Text>}
          </View>}
-         {resultado?<View style={v.recommended}>
+         {resultado?<View style={v.recommended} testID="detalhe-trajeto">
             <Text style={v.recommendedBadge}>{"TRAJETO DISPONÍVEL · "+(resultado.modal==="onibus"?"ÔNIBUS":resultado.modal==="ferroviario"?"METRÔ / TREM":resultado.modal==="todos"?"TRANSPORTE PÚBLICO":"A PÉ")}</Text>
-            <View style={v.recommendedTop}><Text style={v.duration}>{resultado.tempo_min} min</Text><Text style={v.fare}>{resultado.tarifa_centavos===null?"Tarifa não informada":resultado.tarifa_centavos===0?"Gratuito":"R$ "+(resultado.tarifa_centavos/100).toFixed(2).replace(".",",")}</Text></View>
+            <View style={v.recommendedTop}><Text style={v.duration}>{resultado.tempo_min} min</Text><Text style={v.fare}>{textoTarifa(resultado)}</Text></View>
             <Text style={v.routeSequenceText}>Fonte: {resultado.fonte}</Text>
+            <Text style={v.routeDisclaimer}>Horários de Brasília · {alternativas.length?`Alternativa selecionada ${alternativaSelecionada+1}`:"trajeto selecionado"}</Text>
             {resultado.tarifa?.referencias_artesp?.map((ref,i)=><View key={i} style={{marginTop:8,padding:8,backgroundColor:"#EDF5FC",borderRadius:8}}><Text style={{fontSize:12,color:"#234C77",fontWeight:"600"}}>ARTESP {ref.linha} · Tarifa integral R$ {(ref.centavos/100).toFixed(2).replace(".",",")}</Text><Text style={{fontSize:11,color:"#526a82"}}>{ref.empresa} · Referência individual, não representa o total da viagem.{ref.secoes_centavos?.length?" Há tarifas por seção.":""}</Text><Text selectable style={{fontSize:10,color:"#526a82"}}>{ref.fonte_url}</Text></View>)}
             {resultado.tarifa?.referencias_integracao?.map((ref,i)=><View key={i} style={{marginTop:8,padding:8,backgroundColor:"#EDF5FC",borderRadius:8}}><Text style={{fontSize:12,color:"#234C77",fontWeight:"600"}}>{resultado.tarifa?.status==="confirmada"?"Integração":"Valor de referência"} · R$ {(ref.centavos/100).toFixed(2).replace(".",",")}</Text><Text style={{fontSize:11,color:"#526a82"}}>{ref.condicao}</Text>{ref.componentes?.map((c,j)=><Text key={j} style={{fontSize:11,color:"#526a82"}}>{c.descricao}: R$ {(c.centavos/100).toFixed(2).replace(".",",")}</Text>)}<Text selectable style={{fontSize:10,color:"#526a82"}}>{ref.fonte_url}</Text>{ref.fontes_adicionais?.map((f,j)=><Text key={j} selectable style={{fontSize:10,color:"#526a82"}}>{f}</Text>)}</View>)}
             {!!resultado.tarifa?.motivo&&<Text style={v.routeDisclaimer}>{resultado.tarifa.motivo}{resultado.tarifa.fonte?" · Fonte: "+resultado.tarifa.fonte:""}</Text>}
-            <Text style={v.routeDisclaimer}>Partida: {resultado.partida||"não informada"} · Chegada: {resultado.chegada||"não informada"}</Text>
+            <Text style={v.routeDisclaimer}>Partida: {horarioBR(resultado.partida)} · Chegada: {horarioBR(resultado.chegada)}</Text>
             <Text style={v.routeDisclaimer}>Espera entre etapas: {resultado.espera_segundos==null?"não informada":Math.round(resultado.espera_segundos/60)+" min"} · Caminhada: {resultado.caminhada_segundos==null?"duração não informada":Math.round(resultado.caminhada_segundos/60)+" min"}</Text>
             {resultado.transferencias?.map((t,i)=><Text key={i} style={v.routeDisclaimer}>Baldeação {i+1}: {t.linha_anterior||"linha não informada"} → {t.linha_seguinte||"linha não informada"} · {t.desembarque||"desembarque não informado"} → {t.embarque||"embarque não informado"} · {t.intervalo_segundos==null?"intervalo desconhecido":Math.round(t.intervalo_segundos/60)+" min (inclui caminhada)"}</Text>)}
             <View style={v.itineraryHeader}>
@@ -382,10 +417,10 @@ export default function Home(){
                   {walk?"Caminhe de "+(t.de||"local não informado")+" até "+(t.para||"local não informado"):bus?"Pegue o ônibus em "+(t.de||"local não informado")+" e desça em "+(t.para||"local não informado"):"Embarque em "+(t.de||"local não informado")+" e desça em "+(t.para||"local não informado")}
                 </Text>
                 {!!(t.operador_publicado||t.operador)&&<Text style={{fontSize:11,color:"#60768f"}}>{t.operador_publicado?"Operador publicado: "+t.operador_publicado:"Agência do feed: "+t.operador}{t.operador_publicado&&t.operador?" · Feed: "+t.operador:""}</Text>}{!!t.fonte_operador_publicado&&<Text selectable style={{fontSize:10,color:"#60768f"}}>{t.fonte_operador_publicado}</Text>}
-                <Text style={{fontSize:11,color:"#60768f"}}>Partida: {t.embarque||"não informada"} · Chegada: {t.desembarque||"não informada"} ({t.horario_tipo==="tempo_real"?"tempo real":t.horario_tipo==="programado"?"programado":"tipo de horário não informado"})</Text>
+                <Text style={{fontSize:11,color:"#60768f"}}>Partida: {horarioBR(t.embarque)} · Chegada: {horarioBR(t.desembarque)} ({t.horario_tipo==="tempo_real"?"tempo real":t.horario_tipo==="programado"?"programado":"tipo de horário não informado"})</Text>
                 {t.geometria_disponivel===false&&<Text style={{fontSize:11,color:"#825c24"}}>Trecho sem geometria disponível.</Text>}
                 {!!t.destino_linha&&<Text numberOfLines={2} style={{color:"#60768f",fontSize:11,marginTop:4}}>Sentido {t.destino_linha}</Text>}
-                {rail&&t.paradas&&t.paradas.length>2&&mostrarDetalhes&&<Text style={{color:"#60768f",fontSize:11,marginTop:4}}>Estações: {t.paradas.map(p=>p.nome).join(" · ")}</Text>}
+                {rail&&t.paradas&&t.paradas.length>0&&mostrarDetalhes&&<Text style={{color:"#60768f",fontSize:11,marginTop:4}}>Estações: {t.paradas.map(p=>p.nome).join(" · ")}</Text>}
               </View>;
             })}
             <Pressable onPress={()=>setMostrarDetalhes(x=>!x)} style={v.detailsToggle} accessibilityRole="button">
@@ -486,7 +521,7 @@ const v=StyleSheet.create({
  searchFooter:{flexShrink:0,borderTopWidth:1,borderTopColor:"#e4edf5",paddingTop:10,marginTop:8},
  mapViewport:{flex:1,flexBasis:0,minHeight:0,overflow:"hidden",borderRadius:18},
  mapViewportMobile:{height:390,borderRadius:18,overflow:"hidden"},
- modeBar:{flexDirection:"row",backgroundColor:"#eef3f8",borderRadius:11,padding:3,gap:0,justifyContent:"space-between",marginBottom:14},
+ modeBar:{flexDirection:"row",flexWrap:"wrap",backgroundColor:"#eef3f8",borderRadius:11,padding:3,gap:0,justifyContent:"space-between",marginBottom:14},
  modeItem:{paddingHorizontal:5,minHeight:34,justifyContent:"center",alignItems:"center",flexDirection:"row",gap:4,borderRadius:10,flexGrow:1},
  modeActive:{backgroundColor:"#fff",shadowColor:"#336191",shadowOpacity:.08,shadowRadius:4,elevation:1},
  modeText:{fontSize:12,color:"#586c80",fontWeight:"500"},modeTextActive:{fontWeight:"600",color:"#0069d2"},
@@ -510,7 +545,7 @@ const v=StyleSheet.create({
  mapHeader:{},
  mapTitle:{color:"#1d2633",fontSize:18,fontWeight:"600"},mapBadge:{backgroundColor:"#fff",paddingHorizontal:11,paddingVertical:8,borderRadius:16,flexDirection:"row",alignItems:"center",gap:6},mapBadgeText:{color:"#0069d2",fontSize:12,fontWeight:"500"},
  mapBottom:{backgroundColor:"#f2f7fc",flexShrink:0,borderRadius:12,padding:10,marginTop:10,flexDirection:"row",alignItems:"center",gap:9},
- mapBottomText:{flex:1,fontSize:12,lineHeight:18,color:"#63778c"},
+ mapBottomText:{fontSize:12,lineHeight:18,color:"#63778c"},
  demoPanel:{marginTop:18,backgroundColor:"#fff",borderRadius:23,padding:18,borderWidth:1,borderColor:"#d2e2f1"},
  demoHead:{flexDirection:"row",gap:9,alignItems:"center"},demoTitle:{fontSize:15,fontWeight:"700",color:"#1d2633",flex:1},
  demoDescription:{fontSize:12,color:"#667c92",lineHeight:19,marginTop:9},

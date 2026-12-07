@@ -10,7 +10,7 @@ export default function MapaPreview({pontos=[],height=365,trajeto=[],trechos=[],
  const marcas=pontos.filter(p=>Number.isFinite(p.lat)&&Number.isFinite(p.lon));
  const payload=JSON.stringify({marcas}).replace(/</g,"\\u003c");
  const modo=JSON.stringify(pickMode);
- const linhas=JSON.stringify(trechos.length?trechos:[{modal:"WALK",trajeto}]).replace(/</g,"\\u003c");
+ const linhas=JSON.stringify(trechos.length?trechos:trajeto.length?[{modal:"WALK",trajeto}]:[]).replace(/</g,"\\u003c");
  const html=`<!doctype html><html lang="pt-BR"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css">
@@ -60,7 +60,7 @@ html,body,#map{margin:0;width:100%;height:100%;background:#eff3f7;font-family:In
     bounds.extend([p.lon,p.lat]);
    });
    const cores={WALK:"#5F6D7E",BUS:"#0071e3",SUBWAY:"#7155c8",SUBURBAN:"#7155c8",REGIONAL_RAIL:"#7155c8",RAIL:"#7155c8",TRAM:"#7155c8"};
-   const geometria=trechos.filter(t=>Array.isArray(t.trajeto)&&t.trajeto.length>=2).map(t=>({type:"Feature",properties:{cor:t.modal==="WALK"?cores.WALK:(t.cor_linha||cores[t.modal]||"#7155c8"),ape:t.modal==="WALK",rotulo:t.modal==="WALK"?"A pé":t.modal==="BUS"?"Ônibus"+(t.linha?" · "+t.linha:""):"Metrô / trem"+(t.linha?" · "+t.linha:"")},geometry:{type:"LineString",coordinates:t.trajeto.filter(p=>Array.isArray(p)&&p.length===2&&p.every(Number.isFinite)).map(p=>[p[1],p[0]])}})).filter(t=>t.geometry.coordinates.length>=2);
+   const geometria=trechos.filter(t=>Array.isArray(t.trajeto)&&t.trajeto.length>=2&&t.trajeto.every(p=>Array.isArray(p)&&p.length===2&&p.every(Number.isFinite)&&Math.abs(p[0])<=90&&Math.abs(p[1])<=180)).map(t=>({type:"Feature",properties:{cor:t.modal==="WALK"?cores.WALK:(t.cor_linha||cores[t.modal]||"#7155c8"),ape:t.modal==="WALK",rotulo:t.modal==="WALK"?"A pé":t.modal==="BUS"?"Ônibus"+(t.linha?" · "+t.linha:""):"Metrô / trem"+(t.linha?" · "+t.linha:"")},geometry:{type:"LineString",coordinates:t.trajeto.filter(p=>Array.isArray(p)&&p.length===2&&p.every(Number.isFinite)).map(p=>[p[1],p[0]])}})).filter(t=>t.geometry.coordinates.length>=2);
    if(geometria.length){
      map.addSource("citizen-route",{type:"geojson",data:{type:"FeatureCollection",features:geometria}});
      map.addLayer({id:"citizen-route-outline",type:"line",source:"citizen-route",paint:{"line-color":"#fff","line-width":9},layout:{"line-join":"round","line-cap":"round"}});

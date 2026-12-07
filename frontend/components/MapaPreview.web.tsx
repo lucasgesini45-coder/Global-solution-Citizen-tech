@@ -65,7 +65,7 @@ export default function MapaPreview({pontos=[],height=365,trajeto=[],trechos=[],
  const [pronto,setPronto]=useState(false);
  const marcas=pontos.filter(p=>Number.isFinite(p.lat)&&Number.isFinite(p.lon));
  const marcadores=JSON.stringify(marcas.map(p=>({lat:p.lat,lon:p.lon,nome:p.nome,tipo:p.tipo})));
- const linhas=JSON.stringify(trechos.length?trechos:[{modal:"WALK",trajeto}]);
+ const linhas=JSON.stringify(trechos.length?trechos:trajeto.length?[{modal:"WALK",trajeto}]:[]);
 
  useEffect(()=>{
    let active=true;
@@ -164,7 +164,8 @@ export default function MapaPreview({pontos=[],height=365,trajeto=[],trechos=[],
    const cores:Record<string,string>={WALK:"#5F6D7E",BUS:"#0071e3",SUBWAY:"#7155c8",SUBURBAN:"#7155c8",REGIONAL_RAIL:"#7155c8",RAIL:"#7155c8",TRAM:"#7155c8",METRO:"#7155c8"};
    const featureList=lista.flatMap((t,i)=>{
      if(!Array.isArray(t.trajeto))return [];
-     const coords=t.trajeto.filter(p=>Array.isArray(p)&&p.length>=2&&p.slice(0,2).every(Number.isFinite)&&Math.abs(p[0])<=90&&Math.abs(p[1])<=180).map(p=>[p[1],p[0]]);
+     if(!t.trajeto.every(p=>Array.isArray(p)&&p.length>=2&&p.slice(0,2).every(Number.isFinite)&&Math.abs(p[0])<=90&&Math.abs(p[1])<=180))return [];
+     const coords=t.trajeto.map(p=>[p[1],p[0]]);
      if(coords.length<2)return [];
      const rotulo=t.modal==="WALK"?"A pé":t.modal==="BUS"?"Ônibus"+(t.linha?" · "+t.linha:""):"Metrô / trem"+(t.linha?" · "+t.linha:"");
      return [{type:"Feature",properties:{cor:t.modal==="WALK"?cores.WALK:(t.cor_linha||cores[t.modal]||"#7155c8"),rotulo,index:i,ape:t.modal==="WALK"},geometry:{type:"LineString",coordinates:coords}}];
@@ -206,9 +207,10 @@ export default function MapaPreview({pontos=[],height=365,trajeto=[],trechos=[],
        setErro("A rota foi calculada, mas falhou ao ser desenhada. Abra F12 > Console para identificar a camada com erro.");
      }
    };
-   apply();
-   map.on("styledata",apply);
-   return ()=>{map.off("styledata",apply);};
+   // Atualizar uma vez por mudança; não registrar um ciclo de styledata que se realimenta ao alterar fontes.
+   if(map.isStyleLoaded())apply();
+   else map.once("idle",apply);
+   return ()=>{map.off("idle",apply);};
  },[linhas,pronto]);
 
  return <View style={{height,width:"100%",borderRadius:18,overflow:"hidden",backgroundColor:"#eff3f7",position:"relative"}}>
