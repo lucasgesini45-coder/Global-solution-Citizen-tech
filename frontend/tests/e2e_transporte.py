@@ -32,7 +32,7 @@ def rota(tempo,centavos,status,parcial=False):
             "classificacoes":["mais_rapido"] if parcial else ["mais_economico"],"aviso":"Fixture"}
 def executar(browser, nome, viewport):
     page=browser.new_page(viewport=viewport, locale="pt-BR",timezone_id="UTC")
-    erros=[]; pedidos=[]; estado={"modo":"ok"}
+    erros=[]; pedidos=[]; pendentes=[]; estado={"modo":"ok"}
     page.on("pageerror",lambda e:erros.append(str(e)))
     # Falha de mapa simulada deliberadamente; a interface deve continuar utilizável.
     page.route("https://unpkg.com/**",lambda r:r.abort())
@@ -46,6 +46,8 @@ def executar(browser, nome, viewport):
             ponto=ORIGEM if "Embu" in req.url else DESTINO
             r.fulfill(json={"resultados":[ponto]},headers=headers);return
         pedidos.append(req.post_data_json)
+        if estado["modo"]=="atrasado":
+            pendentes.append(r);return
         if estado["modo"]=="erro":
             r.fulfill(status=503,json={"detail":"Provedor indisponível no teste"},headers=headers);return
         if estado["modo"]=="invalido":
@@ -88,6 +90,19 @@ def executar(browser, nome, viewport):
         detalhe.scroll_into_view_if_needed()
         page.screenshot(path=str(PASTA/f"{nome}-03-confirmada.png"),full_page=True)
         page.get_by_role("checkbox",name="Priorizar menos caminhada").click()
+        expect(detalhe).to_have_count(0)
+        estado["modo"]="atrasado"
+        buscar.click()
+        expect(page.get_by_text("Calculando...",exact=True)).to_be_visible()
+        page.get_by_role("button",name="Ônibus",exact=True).click()
+        expect(buscar).to_be_visible()
+        # A pesquisa anterior já foi invalidada; completar o request antigo
+        # quando o navegador ainda o aceitar não pode restaurar seus resultados.
+        if pendentes:
+            try:
+                pendentes[0].fulfill(json=rota(99,999,"confirmada"),headers={"Access-Control-Allow-Origin":"*"})
+            except Exception:
+                pass
         expect(detalhe).to_have_count(0)
         estado["modo"]="erro"
         buscar.click()
