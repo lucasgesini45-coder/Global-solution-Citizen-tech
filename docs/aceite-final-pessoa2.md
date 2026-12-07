@@ -66,3 +66,6 @@ Todos os 5 workflows aprovados. 276 testes, 1 aviso, 2 subtestes, cobertura 1212
 
 ## Revisão H08 — alternativa substituída na auditoria
 [Revisão da H08](revisao-h08-pessoa2.md): alternativa 6 rejeitada para aceite cruzado. Alternativa 16 (563 + 675K-10) tem saída inicial coincidente, diferenças +11/+26 s e margem de 34 s após caminhada estimada. Horário municipal por frequência e tarifa condicionados; sem homologação integral. Os números anteriores permanecem como evidência histórica.
+
+## Revisão H12
+[Relatório](revisao-h12-pessoa2.md). Correção de identificação e apresentação de transferência interna com fonte e lacuna explícita; não comprova percurso físico nem distância interna. Nova CI pendente.

@@ -39,3 +39,40 @@ def test_frequencias_preservam_viagens_regulares_e_intervalos(tmp_path):
     con=conectar(banco)
     assert con.execute("SELECT count(*) FROM viagens WHERE id LIKE 'sptrans:M1-000_freq_%'").fetchone()[0]==12
     con.close()
+
+
+def _viagem_pinheiros():
+    p={"name":"Pinheiros","stopId":"br-sao-paulo_18966"}
+    q={"name":"Pinheiros Metrô","stopId":"br-sao-paulo_6311287"}
+    geom={"points":"vww|k@fj__xAhk@io@","precision":6}
+    return {"duration":1680,"legs":[
+        {"mode":"REGIONAL_RAIL","routeId":"br-sao-paulo_CPTM L09","routeShortName":"CPTM L09","from":{"name":"Osasco"},"to":p,"startTime":"2026-12-07T16:21:00Z","endTime":"2026-12-07T16:36:00Z","duration":900,"legGeometry":geom},
+        {"mode":"WALK","from":p,"to":q,"startTime":"2026-12-07T16:36:00Z","endTime":"2026-12-07T16:40:00Z","duration":240,"legGeometry":{"points":"","precision":6}},
+        {"mode":"SUBWAY","routeId":"br-sao-paulo_METRÔ L4","routeShortName":"METRÔ L4","from":q,"to":{"name":"Paulista"},"startTime":"2026-12-07T16:40:00Z","endTime":"2026-12-07T16:49:00Z","duration":540,"legGeometry":geom}
+    ]}
+
+def test_pinheiros_conexao_documentada_sem_inventar_geometria():
+    from backend.src.transitous_api import consultar_transitous
+    from backend.src.enderecos_api import Coordenadas
+    p=Coordenadas(lat=-23.55,lon=-46.63)
+    with patch("backend.src.transitous_api._json_http",return_value={"itineraries":[_viagem_pinheiros()]}):
+        r=consultar_transitous(p,p,"ferroviario")
+    assert r["geometria_completa"] is False and r["trajeto"]==[]
+    assert len(r["trechos"])==2 and r["caminhada_m"] is None
+    assert r["etapas"][1]["trajeto"]==[] and r["etapas"][1]["distancia_m"] is None
+    assert r["lacunas_geometria"][0]["etapa"]==2
+    assert r["etapas"][1]["transferencia_interna"]["status"]=="conexao_documentada"
+    assert r["lacunas_geometria"][0]["transferencia_interna"]["estacao"]=="Pinheiros"
+
+@pytest.mark.parametrize("mudanca",["id","linha","data","sem_adjacencia"])
+def test_pinheiros_nao_confirma_por_nome_apenas(mudanca):
+    from backend.src.transitous_api import _etapas
+    v=_viagem_pinheiros()
+    if mudanca=="id": v["legs"][1]["from"]={"name":"Pinheiros","stopId":"outro"}
+    if mudanca=="linha": v["legs"][0]["routeId"]="outro"
+    if mudanca=="data":
+        for l in v["legs"]:
+            for k in ("startTime","endTime"): l[k]=l[k].replace("2026-12-07","2027-01-01")
+    if mudanca=="sem_adjacencia": v["legs"][0]["to"]={"name":"Pinheiros","stopId":"outro"}
+    etapas,_=_etapas(v)
+    assert "transferencia_interna" not in etapas[1]

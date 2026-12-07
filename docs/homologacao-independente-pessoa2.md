@@ -90,3 +90,6 @@ Fonte tarifária municipal e ferroviária: [SPTrans tarifas](https://www.sptrans
 
 ## Revisão H08 — alternativa substituída na auditoria
 [Revisão da H08](revisao-h08-pessoa2.md): alternativa 6 rejeitada para aceite cruzado. Alternativa 16 (563 + 675K-10) tem saída inicial coincidente, diferenças +11/+26 s e margem de 34 s após caminhada estimada. Horário municipal por frequência e tarifa condicionados; sem homologação integral. Os números anteriores permanecem como evidência histórica.
+
+## Revisão H12
+[Transferência Pinheiros](revisao-h12-pessoa2.md): integração documentada pelos operadores; GTFS confirma IDs exatos, sem pathways ou polilinha interna. A interface identifica a conexão sem fabricar geometria. R$5,40 referência condicionada; aceite integral pendente.

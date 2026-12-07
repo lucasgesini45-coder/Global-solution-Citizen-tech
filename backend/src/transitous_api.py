@@ -125,12 +125,45 @@ def _horario(valor):
         return None
 
 
+# Identificadores confrontados com o GTFS SPTrans arquivado em 07/12/2026.
+# A conexão documentada não fornece uma polilinha nem a distância integral.
+PINHEIROS = {
+    "br-sao-paulo_18966": ("br-sao-paulo_CPTM L09", "Pinheiros"),
+    "br-sao-paulo_6311287": ("br-sao-paulo_METRÔ L4", "Pinheiros Metrô"),
+}
+FONTE_PINHEIROS = "https://trilhos.motiva.com.br/linha-4-amarela/estacoes/pinheiros/"
+
+def _transferencia_pinheiros(legs, i, inicio):
+    if not inicio or not datetime(2026,12,7).date() <= inicio.astimezone(SP).date() <= datetime(2026,12,31).date():
+        return None
+    if i == 0 or i+1 >= len(legs):
+        return None
+    a, w, b = legs[i-1:i+2]
+    if not all(isinstance(e,dict) for e in (a,w,b)):
+        return None
+    if w.get("mode") != "WALK" or any(e.get("mode") not in MODOS_FERROVIARIOS for e in (a,b)):
+        return None
+    p, q = w.get("from") or {}, w.get("to") or {}
+    x,y=p.get("stopId"),q.get("stopId")
+    if x not in PINHEIROS or y not in PINHEIROS or x==y:
+        return None
+    if (a.get("routeId"),b.get("routeId")) != (PINHEIROS[x][0],PINHEIROS[y][0]):
+        return None
+    if (a.get("to") or {}).get("stopId")!=x or (b.get("from") or {}).get("stopId")!=y:
+        return None
+    return {"estacao":"Pinheiros","status":"conexao_documentada",
+            "fonte_url":FONTE_PINHEIROS,"verificado_em":"2026-12-07",
+            "revisar_ate":"2026-12-31","instrucao":"Siga a sinalização interna para a linha de destino, permanecendo na área paga.",
+            "aviso":"Integração gratuita documentada; percurso interno, duração efetiva e acessibilidade não verificados.",
+            "stop_id_origem":x,"stop_id_destino":y}
+
 def _etapas(viagem):
     """Preserva etapas mesmo sem geometria; rejeita cronologia impossível."""
     etapas = []
     anterior = None
     completos = True
-    for leg in viagem.get("legs", []):
+    legs = viagem.get("legs", [])
+    for i, leg in enumerate(legs):
         if not isinstance(leg, dict):
             return None, "invalido"
         a, b = leg.get("from") or {}, leg.get("to") or {}
@@ -172,6 +205,9 @@ def _etapas(viagem):
             "trajeto": geometria if len(geometria) >= 2 else [],
             "geometria_disponivel": len(geometria) >= 2,
         }
+        transferencia = _transferencia_pinheiros(legs,i,inicio)
+        if transferencia:
+            etapa["transferencia_interna"] = transferencia
         etapa.update(operador_publicado(etapa, inicio.astimezone(SP).date() if inicio else None))
         etapas.append(etapa)
     return etapas, "cronologia_consistente" if completos and etapas else "parcial"
@@ -381,6 +417,8 @@ def consultar_transitous(origem, destino, modal: str, priorizar_menos_caminhada:
         caminhada_longa = caminhada_m is not None and caminhada_m > 1500
         etapas, validacao = _etapas(v)
         faltam_trechos = len(trechos) < len(v.get("legs", []))
+        lacunas = [{"etapa":i+1,"de":e["de"],"para":e["para"],"modal":e["modal"],
+                    "transferencia_interna":e.get("transferencia_interna")} for i,e in enumerate(etapas) if not e["geometria_disponivel"]]
         # Não unir geometrias separadas por etapas sem traçado.
         trajeto = [pt for t in trechos for pt in t["trajeto"]] if not faltam_trechos else []
         # A distância só é exibida quando a API informa seus valores.
@@ -397,6 +435,7 @@ def consultar_transitous(origem, destino, modal: str, priorizar_menos_caminhada:
             "etapas": etapas, "validacao_horarios": validacao,
             **detalhes_temporais(etapas),
             "geometria_completa": not faltam_trechos,
+            "lacunas_geometria": lacunas,
             "busca_ampliada": busca_ampliada,
             "caminhada_m": caminhada_m,
             "caminhada_longa": caminhada_longa,
@@ -405,7 +444,7 @@ def consultar_transitous(origem, destino, modal: str, priorizar_menos_caminhada:
                       "validação independente de acessibilidade ou segurança. "
                       + (f"Atenção: esta rota exige cerca de {caminhada_m} metros a pé. Avalie outra opção de transporte. " if caminhada_longa else "")
                       + ("Busca ampliada para pontos próximos (até 1 km). " if busca_ampliada else "")
-                      + ("Parte do acesso a pé não tem traçado disponível; verifique como chegar à estação ou parada. " if faltam_trechos else "")
+                      + ("Parte do percurso não tem traçado disponível; consulte as etapas e siga a sinalização nas transferências internas. " if faltam_trechos else "")
                       + "Dados de transporte: https://transitous.org/sources/"),
         }
 
