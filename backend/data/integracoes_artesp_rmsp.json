@@ -84,8 +84,12 @@
     "056": {
       "comum": 1110,
       "vale_transporte": 1162,
-      "fonte": "https://emtu.sp.gov.br/sistemas/linha/resultado_imp.htm?numlinha=52390",
-      "especial_pendente": true
+      "fonte": "https://www.emtu.sp.gov.br/sistemas/linha/resultado1.htm?numlinha=52390",
+      "linha5": {
+        "comum": 720,
+        "vale_transporte": 772,
+        "terminal": "Campo Limpo"
+      }
     },
     "078": {
       "comum": 1030,

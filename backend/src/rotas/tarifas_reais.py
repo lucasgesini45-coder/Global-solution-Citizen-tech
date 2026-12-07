@@ -45,6 +45,75 @@ def sistema(etapa):
     return None
 
 
+# Identificação pública da linha, separada da agência que publica o GTFS.
+# Escopo: linhas observadas nos cenários auditados; não atribuir as demais.
+OPERADORES_FERROVIARIOS = {
+    1: ("Metrô de São Paulo", "https://www.metro.sp.gov.br/sua-viagem/linhas-estacoes/linha-1-azul/"),
+    2: ("Metrô de São Paulo", "https://www.metro.sp.gov.br/sua-viagem/linhas-estacoes/"),
+    4: ("ViaQuatro", "https://trilhos.motiva.com.br/linha-4-amarela/estacoes/pinheiros/"),
+    5: ("ViaMobilidade", "https://trilhos.motiva.com.br/linha-5-lilas/estacoes/santa-cruz/"),
+    8: ("ViaMobilidade", "https://trilhos.motiva.com.br/viamobilidade8e9/duvidas-frequentes/"),
+    9: ("ViaMobilidade", "https://trilhos.motiva.com.br/viamobilidade8e9/duvidas-frequentes/"),
+}
+
+def numero_linha_ferroviaria(etapa):
+    if sistema(etapa) != "trilhos":
+        return None
+    m = re.fullmatch(r"(metro|cptm) l0?([1-9]|1[0-7])", normalizar(etapa.get("route_short_name")))
+    if not m:
+        return None
+    if (m[1] == "metro") != (etapa.get("modal") in {"SUBWAY","METRO"}):
+        return None
+    return int(m[2])
+
+def operador_publicado(etapa, dia):
+    if not dia or not VERIFICADO <= dia <= REVISAR:
+        return {}
+    registro = OPERADORES_FERROVIARIOS.get(numero_linha_ferroviaria(etapa))
+    return {"operador_publicado":registro[0],"fonte_operador_publicado":registro[1]} if registro else {}
+
+def estacao(nome):
+    return normalizar(nome).removeprefix("estacao ").strip()
+
+TRANSFERENCIAS = (
+    (frozenset({1,5}), {"santa cruz","santa cruz metro"}, "Santa Cruz",
+     "https://trilhos.motiva.com.br/linha-5-lilas/estacoes/santa-cruz/"),
+    (frozenset({4,9}), {"pinheiros","pinheiros metro"}, "Pinheiros",
+     "https://trilhos.motiva.com.br/linha-4-amarela/estacoes/pinheiros/"),
+)
+
+def transferencia_documentada(a,b):
+    par = frozenset({numero_linha_ferroviaria(a),numero_linha_ferroviaria(b)})
+    for linhas,nomes,local,fonte in TRANSFERENCIAS:
+        if par == linhas and estacao(a.get("para")) in nomes and estacao(b.get("de")) in nomes:
+            return {"estacao":local,"fonte_url":fonte}
+    return None
+
+def referencia_ferroviaria(embarques, tipos, pagamento, perfil, elegivel, horarios, dia, gratuito):
+    indices = [i for i,t in enumerate(tipos) if t=="trilhos"]
+    # Só colapsar para cálculo condicional um bloco ferroviário consecutivo.
+    if indices != list(range(indices[0],indices[-1]+1)):
+        return None
+    conexoes = [transferencia_documentada(embarques[i],embarques[j]) for i,j in zip(indices,indices[1:])]
+    if not conexoes or not all(conexoes):
+        return None
+    # A existência da interligação não comprova o acesso pago do passageiro.
+    # O cálculo pressupõe permanecer dentro da área paga. Mantém total nulo.
+    if not VERIFICADO <= dia <= REVISAR or not VERIFICADO <= datetime.now(SP).date() <= REVISAR:
+        return None
+    # Evitar deduzir uma nova janela para ônibus após a última linha.
+    if indices[-1] != len(tipos)-1 and "onibus" in tipos:
+        return None
+    reduzidos = [e for i,e in enumerate(embarques) if i not in indices[1:]]
+    r = calcular_tarifa_real(reduzidos,pagamento,perfil,elegivel)
+    if r["status"] != "confirmada" or r["total_centavos"] is None:
+        return None
+    locais = ", ".join(c["estacao"] for c in conexoes)
+    motivo = f"Tarifa de referência se a transferência em {locais} ocorrer dentro da área paga, sem nova cobrança."
+    return {"centavos":r["total_centavos"],"fonte_url":r["fonte"] or FONTE,
+            "fontes_adicionais":[c["fonte_url"] for c in conexoes],"condicao":motivo}
+
+
 def calcular_tarifa_real(etapas, pagamento=None, perfil="comum", elegivel=False):
     def resposta(status, total=None, motivo=None, parcial=None):
         return {"status": status, "total_centavos": total, "parcial_centavos": parcial,
@@ -64,9 +133,28 @@ def calcular_tarifa_real(etapas, pagamento=None, perfil="comum", elegivel=False)
         integrada_artesp = avaliar_integracao(embarques, tipos_integracao, referencias, pagamento, perfil, elegivel, datetime.now(SP).date())
         if integrada_artesp is not None:
             return {**resposta(integrada_artesp["status"]), **integrada_artesp}
+        if pagamento == "top_bilhete_unico" and perfil=="comum" and len(embarques)==2 and len(referencias)==1 and sorted(t for t in tipos_integracao if t is not None)==["artesp","onibus"]:
+            ref=referencias[0]
+            # Só referência nominal: dois cartões e dois embarques independentes.
+            try:
+                hs=[datetime.fromisoformat(e.get("embarque") or "") for e in embarques]
+                validos=all(h.tzinfo is not None for h in hs) and hs==sorted(hs) and len({h.astimezone(SP).date() for h in hs})==1
+                dia=hs[0].astimezone(SP).date() if validos else None
+            except (ValueError,TypeError):
+                dia=None
+            if (dia and VERIFICADO<=dia<=REVISAR and VERIFICADO<=datetime.now(SP).date()<=REVISAR
+                    and ref["servico"]=="comum" and ref["sem_secao_identificada"]):
+                municipal=0 if dia.weekday()==6 or (dia.month,dia.day) in {(1,1),(1,25),(12,25)} else VALORES["comum"][0]
+                motivo="Referência de pagamentos independentes: TOP no ônibus ARTESP e Bilhete Único no municipal, sem benefício TDI. Não confirma o débito final."
+                return {**resposta("parcial",motivo=motivo),
+                        "referencias_artesp":referencias,
+                        "referencias_integracao":[{"centavos":ref["centavos"]+municipal,"fonte_url":ref["fonte_url"],
+                            "fontes_adicionais":[FONTE],"condicao":motivo,
+                            "componentes":[{"descricao":"ARTESP / TOP","centavos":ref["centavos"]},
+                                           {"descricao":"SPTrans / Bilhete Único","centavos":municipal}]}]}
         # Uma referência individual não é o total da viagem. Não presumir
         # desconto, seção, uso do Bilhete Único ou soma de integrações.
-        if (len(embarques) == len(referencias) == 1 and pagamento == "top"
+        if (len(embarques) == len(referencias) == 1 and pagamento in {"top","top_bilhete_unico"}
                 and perfil == "comum" and referencias[0]["sem_secao_identificada"]
                 and referencias[0]["servico"] == "comum"):
             ref = referencias[0]
@@ -77,6 +165,8 @@ def calcular_tarifa_real(etapas, pagamento=None, perfil="comum", elegivel=False)
                   if referencias else "Linha ARTESP sem tarifa vigente e identificação verificada.")
         return {**resposta("parcial" if referencias else "indisponivel", motivo=motivo),
                 "referencias_artesp": referencias}
+    if pagamento == "top_bilhete_unico":
+        return {**calcular_tarifa_real(etapas,"bilhete_unico",perfil,elegivel),"pagamento":pagamento}
     tipos = [sistema(e) for e in embarques]
     if None in tipos:
         return resposta("indisponivel", motivo="Operador ou modalidade sem regra verificada.")
@@ -98,6 +188,11 @@ def calcular_tarifa_real(etapas, pagamento=None, perfil="comum", elegivel=False)
     gratuito = dia.weekday() == 6 or (dia.month, dia.day) in {(1, 1), (1, 25), (12, 25)}
     if gratuito and all(t == "onibus" for t in tipos):
         return resposta("confirmada", 0, "Tarifa zero municipal.")
+    if (tipos.count("trilhos")>1 and pagamento in {"bilhete_unico","top"}
+            and perfil in VALORES and (perfil=="comum" or elegivel)):
+        ref=referencia_ferroviaria(embarques,tipos,pagamento,perfil,elegivel,horarios,dia,gratuito)
+        if ref:
+            return {**resposta("parcial",motivo=ref["condicao"]),"referencias_integracao":[ref]}
     if gratuito and "onibus" in tipos:
         if tipos.count("trilhos")==1 and pagamento=="bilhete_unico" and perfil in VALORES and (perfil=="comum" or elegivel):
             return resposta("confirmada", VALORES[perfil][1], "Ônibus municipais gratuitos; tarifa ferroviária unitária sem desconto de integração.")

@@ -16,6 +16,7 @@ from urllib.parse import urlencode
 from fastapi import HTTPException
 
 from .enderecos_api import _json_http
+from .rotas.tarifas_reais import operador_publicado, SP
 
 TRANSITOUS_URL = "https://api.transitous.org/api/v6/plan"
 MODOS_FERROVIARIOS = {"SUBWAY", "SUBURBAN", "REGIONAL_RAIL", "RAIL", "TRAM", "METRO"}
@@ -143,7 +144,7 @@ def _etapas(viagem):
         anterior = fim or anterior
         linha, cor = identificar_linha(leg)
         geometria = decodificar_polilinha(leg.get("legGeometry") or {})
-        etapas.append({
+        etapa = {
             "modal": str(leg.get("mode", "")).upper(),
             "linha": linha, "cor_linha": cor,
             "operador": leg.get("agencyName") or None,
@@ -170,7 +171,9 @@ def _etapas(viagem):
                 "programado" if leg.get("realTime") is False else "nao_informado"),
             "trajeto": geometria if len(geometria) >= 2 else [],
             "geometria_disponivel": len(geometria) >= 2,
-        })
+        }
+        etapa.update(operador_publicado(etapa, inicio.astimezone(SP).date() if inicio else None))
+        etapas.append(etapa)
     return etapas, "cronologia_consistente" if completos and etapas else "parcial"
 
 

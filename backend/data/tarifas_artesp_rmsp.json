@@ -126,8 +126,8 @@
       "centavos": 720,
       "empresa": "INTERVIAS",
       "servico": "comum",
-      "fonte_url": "https://www.emtu.sp.gov.br/Sistemas/linha/resultado.htm?denominacao=embu&pag=buscadenominacao.htm",
-      "sem_secao_identificada": false
+      "fonte_url": "https://www.emtu.sp.gov.br/sistemas/linha/resultado1.htm?numlinha=52390",
+      "sem_secao_identificada": true
     },
     "078": {
       "centavos": 640,

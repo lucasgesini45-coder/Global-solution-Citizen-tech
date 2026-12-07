@@ -75,7 +75,7 @@ def main():
             # Primeiro candidato é provisório; revisão humana obrigatória.
             evidencia["coordenadas_provisorias"] = {"origem":a[0],"destino":b[0]}
             pedido = RotaRealPedido(origem=a[0], destino=b[0], modal=modal, partida=partida,
-                                   pagamento="top" if categoria=="intermunicipal" else "bilhete_unico", perfil_tarifario="comum")
+                                   pagamento="top_bilhete_unico" if id_=="H08" else "top" if categoria=="intermunicipal" else "bilhete_unico", perfil_tarifario="comum")
             inicio_medicao = perf_counter()
             with patch.object(transitous_api, "_json_http", side_effect=capturar):
                 resposta = rota_real(pedido)
