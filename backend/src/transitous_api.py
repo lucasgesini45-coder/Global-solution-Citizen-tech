@@ -111,6 +111,52 @@ def decodificar_polilinha(geometry: dict) -> list[list[float]]:
     return coords
 
 
+def horario_iso(valor):
+    """Preserva somente horários absolutos com fuso, informados pelo provedor."""
+    if not isinstance(valor, str):
+        return None
+    try:
+        dt = datetime.fromisoformat(valor.replace("Z", "+00:00"))
+        return dt.astimezone(timezone.utc).isoformat() if dt.tzinfo is not None else None
+    except (ValueError, OverflowError):
+        return None
+
+
+def horarios_onibus(viagem: dict) -> list[dict]:
+    """Inclui inclusive etapas de ônibus sem geometria, sem inferir horários."""
+    saida = []
+    for indice, item in enumerate(viagem.get("legs", []), 1):
+        if str(item.get("mode", "")).upper() != "BUS":
+            continue
+        de, para = item.get("from") or {}, item.get("to") or {}
+        linha, _ = identificar_linha(item)
+        tempo_real = item.get("realTime") is True
+        partida_programada = horario_iso(item.get("scheduledStartTime")) or horario_iso(de.get("scheduledDeparture"))
+        chegada_programada = horario_iso(item.get("scheduledEndTime")) or horario_iso(para.get("scheduledArrival"))
+        partida = horario_iso(item.get("startTime")) or horario_iso(de.get("departure"))
+        chegada = horario_iso(item.get("endTime")) or horario_iso(para.get("arrival"))
+        saida.append({
+            "etapa": indice, "linha": linha, "sentido": item.get("headsign"),
+            "operadora": item.get("agencyName"), "operadora_id": item.get("agencyId"),
+            "codigo_linha": item.get("routeShortName"),
+            "ponto": de.get("name"), "ponto_id": de.get("stopId"),
+            "desembarque": para.get("name"), "desembarque_id": para.get("stopId"),
+            "partida_programada": partida_programada, "chegada_programada": chegada_programada,
+            "partida": partida or partida_programada, "chegada": chegada or chegada_programada,
+            "tempo_real": tempo_real and partida is not None,
+            "viagem_id": item.get("tripId"),
+        })
+    return saida
+
+
+def coordenadas_ponto(ponto):
+    lat, lon = ponto.get("lat"), ponto.get("lon")
+    if all(isinstance(x, (int,float)) and math.isfinite(x) for x in (lat,lon)) and -90 <= lat <= 90 and -180 <= lon <= 180:
+        return {"lat":lat,"lon":lon}
+    return None
+
+
+
 def _numero(valor):
     return valor if type(valor) in (int, float) and math.isfinite(valor) and valor >= 0 else None
 
@@ -179,6 +225,7 @@ def _etapas(viagem):
         geometria = decodificar_polilinha(leg.get("legGeometry") or {})
         etapa = {
             "modal": str(leg.get("mode", "")).upper(),
+            "inicio_geo": coordenadas_ponto(a), "fim_geo": coordenadas_ponto(b),
             "linha": linha, "cor_linha": cor,
             "operador": leg.get("agencyName") or None,
             "operador_id": leg.get("agencyId") or None,
@@ -433,6 +480,7 @@ def consultar_transitous(origem, destino, modal: str, priorizar_menos_caminhada:
             "seguranca": {"status": "nao_verificada", "exposicao": None},
             "trajeto": trajeto, "trechos": trechos,
             "etapas": etapas, "validacao_horarios": validacao,
+            "horarios_onibus": horarios_onibus(v),
             **detalhes_temporais(etapas),
             "geometria_completa": not faltam_trechos,
             "lacunas_geometria": lacunas,
