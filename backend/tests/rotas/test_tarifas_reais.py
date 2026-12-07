@@ -43,3 +43,8 @@ def test_mesma_linha():
 
 def test_caminhada():
     assert calcular_tarifa_real([{"modal":"WALK"}])["total_centavos"] == 0
+
+
+def test_integracao_estudantil_dentro_de_duas_horas():
+    trem = {"modal":"RAIL","operador":"CPTM","embarque":"2026-12-07T09:00:00-03:00"}
+    assert calcular_tarifa_real([bus(), trem], "bilhete_unico", "estudante", True)["total_centavos"] == 535

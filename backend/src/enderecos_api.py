@@ -6,6 +6,7 @@ instância própria/provedor contratado. A rota a pé necessita ORS_API_KEY.
 from __future__ import annotations
 
 import json
+from datetime import datetime
 import math
 import os
 import time
@@ -141,6 +142,7 @@ class RotaRealPedido(BaseModel):
     pagamento: str | None = None
     perfil_tarifario: str = "comum"
     elegibilidade_declarada: bool = False
+    partida: datetime | None = None
 
 
 @router.post("/rotas/reais")
@@ -152,6 +154,7 @@ def rota_real(pedido: RotaRealPedido):
         resultado = consultar_transitous(
             pedido.origem, pedido.destino, pedido.modal,
             priorizar_menos_caminhada=pedido.priorizar_menos_caminhada,
+            **({"partida": pedido.partida} if pedido.partida is not None else {}),
         )
         from .rotas.tarifas_reais import calcular_tarifa_real
         acessibilidade = {

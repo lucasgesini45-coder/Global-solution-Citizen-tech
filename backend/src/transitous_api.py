@@ -196,14 +196,14 @@ def _trechos_viagem(viagem: dict) -> list[dict]:
     return trechos
 
 
-def consultar_transitous(origem, destino, modal: str, priorizar_menos_caminhada: bool = False) -> dict:
+def consultar_transitous(origem, destino, modal: str, priorizar_menos_caminhada: bool = False, partida: datetime | None = None) -> dict:
     if modal not in {"ape", "onibus", "ferroviario", "todos"}:
         raise HTTPException(status_code=422, detail="Modal inválido.")
     modos = {
         "ape": "",
         "onibus": "BUS",
         "ferroviario": "SUBWAY,SUBURBAN,REGIONAL_RAIL,RAIL",
-        "todos": "BUS,SUBWAY,SUBURBAN,REGIONAL_RAIL",
+        "todos": "BUS,SUBWAY,SUBURBAN,REGIONAL_RAIL,RAIL",
     }
     params = {
         "fromPlace": f"{origem.lat:.7f},{origem.lon:.7f}",
@@ -217,6 +217,10 @@ def consultar_transitous(origem, destino, modal: str, priorizar_menos_caminhada:
         "maxPostTransitTime": 1800,
         "maxMatchingDistance": 500,
     }
+    if partida is not None:
+        if partida.tzinfo is None or partida.utcoffset() is None:
+            raise HTTPException(status_code=422, detail="Partida deve incluir fuso horário.")
+        params["time"] = partida.isoformat()
     # Para caminhada, solicitar rota direta; para transporte público desabilitar
     # rotas diretas que poderiam descartar opções de ônibus/ferrovia.
     if modal == "ape":
@@ -267,6 +271,8 @@ def consultar_transitous(origem, destino, modal: str, priorizar_menos_caminhada:
         trechos = _trechos_viagem(v)
         if not trechos:
             continue
+        if modal == "todos" and not any(t["modal"] in MODOS_ONIBUS | MODOS_FERROVIARIOS for t in etapas):
+            continue
         if modal in {"onibus", "ferroviario"} and not any(
             t["modal"] in permitidos for t in trechos
         ):
@@ -290,7 +296,7 @@ def consultar_transitous(origem, destino, modal: str, priorizar_menos_caminhada:
             if not etapas or _numero(v.get("duration")) is None:
                 continue
             t = _trechos_viagem(v)
-            if t and (modal == "todos" or any(item["modal"] in permitidos for item in t)):
+            if t and ((modal == "todos" and any(item["modal"] in MODOS_ONIBUS | MODOS_FERROVIARIOS for item in etapas)) or (modal != "todos" and any(item["modal"] in permitidos for item in t))):
                 opcoes.append((v, t))
     if not opcoes:
         raise HTTPException(status_code=404, detail=(

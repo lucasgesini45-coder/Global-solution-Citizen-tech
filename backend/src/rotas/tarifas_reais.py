@@ -86,6 +86,8 @@ def calcular_tarifa_real(etapas, pagamento=None, perfil="comum", elegivel=False)
     limite = {"comum": 4, "vale_transporte": 2, "estudante": 4}[perfil]
     if all(t == "onibus" for t in tipos) and len(tipos) <= limite and janela < (7200 if perfil == "estudante" else 10800):
         return resposta("confirmada", onibus, "Integração municipal dentro da janela.")
+    if perfil == "estudante" and tipos.count("trilhos") == 1 and 1 <= len(linhas) <= 3 and janela < 7200:
+        return resposta("confirmada", integrada, "Integração estudantil dentro da janela de duas horas.")
     if perfil in {"comum", "vale_transporte"} and tipos.count("trilhos") == 1 and tipos[0] == "onibus":
         limite_bus = 3 if perfil == "comum" else 1
         if len(linhas) <= limite_bus and janela < 10800 and (horarios[tipos.index("trilhos")] - horarios[0]).total_seconds() < 7200:
