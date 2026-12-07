@@ -10,6 +10,7 @@ import math
 import os
 import re
 import unicodedata
+from datetime import datetime
 from urllib.parse import urlencode
 
 from fastapi import HTTPException
@@ -109,6 +110,58 @@ def decodificar_polilinha(geometry: dict) -> list[list[float]]:
     return coords
 
 
+def _numero(valor):
+    return valor if type(valor) in (int, float) and math.isfinite(valor) and valor >= 0 else None
+
+
+def _horario(valor):
+    if not isinstance(valor, str):
+        return None
+    try:
+        data = datetime.fromisoformat(valor.replace("Z", "+00:00"))
+        return data if data.tzinfo is not None else None
+    except ValueError:
+        return None
+
+
+def _etapas(viagem):
+    """Preserva etapas mesmo sem geometria; rejeita cronologia impossível."""
+    etapas = []
+    anterior = None
+    completos = True
+    for leg in viagem.get("legs", []):
+        if not isinstance(leg, dict):
+            return None, "invalido"
+        a, b = leg.get("from") or {}, leg.get("to") or {}
+        inicio, fim = _horario(leg.get("startTime")), _horario(leg.get("endTime"))
+        duracao = _numero(leg.get("duration"))
+        if leg.get("duration") is not None and duracao is None:
+            return None, "invalido"
+        if (inicio and fim and fim < inicio) or (anterior and inicio and inicio < anterior):
+            return None, "invalido"
+        completos = completos and inicio is not None and fim is not None
+        anterior = fim or anterior
+        linha, cor = identificar_linha(leg)
+        geometria = decodificar_polilinha(leg.get("legGeometry") or {})
+        etapas.append({
+            "modal": str(leg.get("mode", "")).upper(),
+            "linha": linha, "cor_linha": cor,
+            "operador": leg.get("agencyName") or None,
+            "operador_id": leg.get("agencyId") or None,
+            "de": a.get("name"), "para": b.get("name"),
+            "embarque": inicio.isoformat() if inicio else None,
+            "desembarque": fim.isoformat() if fim else None,
+            "tempo_min": round(duracao / 60) if duracao is not None else None,
+            "distancia_m": _numero(leg.get("distance")),
+            "destino_linha": leg.get("headsign") or None,
+            "horario_tipo": "tempo_real" if leg.get("realTime") is True else (
+                "programado" if leg.get("realTime") is False else "nao_informado"),
+            "trajeto": geometria if len(geometria) >= 2 else [],
+            "geometria_disponivel": len(geometria) >= 2,
+        })
+    return etapas, "cronologia_consistente" if completos and etapas else "parcial"
+
+
 def _trechos_viagem(viagem: dict) -> list[dict]:
     trechos = []
     for item in viagem.get("legs", []):
@@ -137,7 +190,7 @@ def _trechos_viagem(viagem: dict) -> list[dict]:
             "modal": modo, "linha": linha,
             "destino_linha": item.get("headsign") or None,
             "de": a.get("name") or "Origem", "para": b.get("name") or "Destino",
-            "tempo_min": round(float(item.get("duration", 0)) / 60),
+            "tempo_min": round(_numero(item.get("duration")) / 60) if _numero(item.get("duration")) is not None else None,
             "trajeto": trajeto,
         })
     return trechos
@@ -208,6 +261,9 @@ def consultar_transitous(origem, destino, modal: str, priorizar_menos_caminhada:
         )]
     opcoes = []
     for v in viagens[:16]:
+        etapas, _ = _etapas(v)
+        if not etapas or _numero(v.get("duration")) is None:
+            continue
         trechos = _trechos_viagem(v)
         if not trechos:
             continue
@@ -230,6 +286,9 @@ def consultar_transitous(origem, destino, modal: str, priorizar_menos_caminhada:
                 str(leg.get("mode", "")).upper() in permitidos for leg in v.get("legs", [])
             )]
         for v in viagens[:16]:
+            etapas, _ = _etapas(v)
+            if not etapas or _numero(v.get("duration")) is None:
+                continue
             t = _trechos_viagem(v)
             if t and (modal == "todos" or any(item["modal"] in permitidos for item in t)):
                 opcoes.append((v, t))
@@ -251,19 +310,21 @@ def consultar_transitous(origem, destino, modal: str, priorizar_menos_caminhada:
         caminhada = caminhar_metros(viagem)
         tempo = float(viagem.get("duration") or 999999) / 60
         if modal == "ape":
-            return tempo
+            return (False, tempo)
         # Evita escolher a viagem mais rápida quando ela exige caminhar muitos km.
         # Equivale a penalizar caminhada superior a 1,2 km com 1 min/100m extra.
         limite = 400 if priorizar_menos_caminhada else 1200
         penalidade = max(0, (caminhada - limite) / (35 if priorizar_menos_caminhada else 100)) if caminhada is not None else 0
-        return tempo + penalidade
+        return (caminhada is None, tempo + penalidade)
     v, trechos = min(opcoes, key=pontuacao)
     caminhada_m = caminhar_metros(v)
     caminhada_longa = caminhada_m is not None and caminhada_m > 1500
+    etapas, validacao = _etapas(v)
     faltam_trechos = len(trechos) < len(v.get("legs", []))
-    trajeto = [pt for t in trechos for pt in t["trajeto"]]
+    # Não unir geometrias separadas por etapas sem traçado.
+    trajeto = [pt for t in trechos for pt in t["trajeto"]] if not faltam_trechos else []
     # A distância só é exibida quando a API informa seus valores.
-    distancias = [float(leg["distance"]) for leg in v.get("legs", []) if isinstance(leg.get("distance"), (int,float))]
+    distancias = [float(leg["distance"]) for leg in v.get("legs", []) if _numero(leg.get("distance")) is not None]
     distancia = round(sum(distancias)) if len(distancias) == len(v.get("legs", [])) else None
     return {
         "tipo": "rota_real", "fonte": "Transitous / MOTIS (dados GTFS e OpenStreetMap)",
@@ -271,6 +332,8 @@ def consultar_transitous(origem, destino, modal: str, priorizar_menos_caminhada:
         "distancia_m": distancia, "tarifa_centavos": None,
         "seguranca": {"status": "nao_verificada", "exposicao": None},
         "trajeto": trajeto, "trechos": trechos,
+        "etapas": etapas, "validacao_horarios": validacao,
+        "geometria_completa": not faltam_trechos,
         "busca_ampliada": busca_ampliada,
         "caminhada_m": caminhada_m,
         "caminhada_longa": caminhada_longa,
