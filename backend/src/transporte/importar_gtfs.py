@@ -328,6 +328,9 @@ def importar_gtfs(
                     end_s = parse_hhmmss_para_segundos(row["end_time"])
                     headway = int(row["headway_secs"])
                     
+                    if headway <= 0 or end_s <= start_s:
+                        con.close()
+                        raise ValueError(f"Frequência inválida na viagem {tid}")
                     t = start_s
                     seq_freq = 0
                     while t < end_s:
