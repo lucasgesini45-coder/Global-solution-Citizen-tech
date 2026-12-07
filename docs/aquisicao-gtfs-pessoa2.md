@@ -11,3 +11,6 @@ Download local falhou por DNS. Workflow aquisicao-gtfs.yml executa o download re
 
 ## Resultado da aquisição
 Workflow 47866715720 aprovado, artefato 16082180191 com ambos ZIPs e metadados. Hashes internos conferidos localmente. Todas as linhas alvo presentes, serviços base ativos nas datas pertinentes. Consulte [cruzamento-gtfs-pessoa2.md](cruzamento-gtfs-pessoa2.md) para resultados das 12 viagens.
+
+## Auditoria regional
+[Recorte e importação isolada](auditoria-regional-gtfs-pessoa2.md): 485 linhas ARTESP identificadas pelos extremos RMSP, catálogo candidato separado, importação temporária em revalidação.

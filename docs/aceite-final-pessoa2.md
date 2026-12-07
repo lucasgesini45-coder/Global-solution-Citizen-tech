@@ -75,3 +75,6 @@ Todos os 5 workflows aprovados. 276 testes, 1 aviso, 2 subtestes, cobertura 1212
 
 ## Caminhadas
 [Auditoria geométrica](auditoria-caminhadas-pessoa2.md): 30/31 etapas com distância e geometria, maior diferença por etapa 2,345 m. Consistência com geometria do próprio provedor, não validação cartográfica independente. H12 permanece sem distância interna.
+
+## Cobertura regional
+[Auditoria regional GTFS](auditoria-regional-gtfs-pessoa2.md): 485 linhas ARTESP no recorte por extremos, 463 tarifas candidatas não auditadas; importação isolada em CI pendente. Não representa cobertura integral nem publicação.
