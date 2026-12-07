@@ -69,7 +69,7 @@ html,body,#map{margin:0;width:100%;height:100%;background:#eff3f7;font-family:In
      map.addLayer({id:"citizen-route-labels",type:"symbol",source:"citizen-route",layout:{"symbol-placement":"line","text-field":["get","rotulo"],"text-size":12,"text-font":["Noto Sans Regular"],"symbol-spacing":190,"text-rotation-alignment":"map","text-keep-upright":true,"text-optional":true},paint:{"text-color":"#183e67","text-halo-color":"#fff","text-halo-width":2.5}});
      const legend=document.getElementById("legend");
      const tipos=[];
-     geometria.forEach(function(f){const nome=f.properties.ape?"A pé":f.properties.rotulo.startsWith("Ônibus")?"Ônibus":f.properties.rotulo.replace(/^Metrô \/ trem · /,"");const cor=f.properties.cor;if(!tipos.some(t=>t.nome===nome&&t.cor===cor))tipos.push({nome,cor});});
+     geometria.forEach(function(f){const nome=f.properties.ape?"A pé":f.properties.rotulo.startsWith("Ônibus")?"Ônibus":(f.properties.rotulo.startsWith("Metrô / trem · ")?f.properties.rotulo.slice("Metrô / trem · ".length):f.properties.rotulo);const cor=f.properties.cor;if(!tipos.some(t=>t.nome===nome&&t.cor===cor))tipos.push({nome,cor});});
      tipos.forEach(function(tipo){
        const item=document.createElement("div"),line=document.createElement("b");
        line.style.background=tipo.cor;
