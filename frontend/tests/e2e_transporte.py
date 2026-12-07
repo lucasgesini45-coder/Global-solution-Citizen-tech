@@ -3,6 +3,7 @@ não consultas reais nem prova de funcionamento de serviços externos."""
 import json
 import os
 import re
+import traceback
 from pathlib import Path
 from playwright.sync_api import sync_playwright, expect
 
@@ -76,6 +77,7 @@ def executar(browser, nome, viewport):
         expect(detalhe.get_by_text("Partida: 07/12",exact=False).first).to_contain_text("10:00")
         expect(page.get_by_text("Mapa parcial:",exact=False)).to_be_visible()
         assert pedidos[-1]["pagamento"]=="top_bilhete_unico"
+        print(f"PASS {nome}: pesquisa, dois cartões, tarifa condicionada e horários",flush=True)
         detalhe.scroll_into_view_if_needed()
         page.screenshot(path=str(PASTA/f"{nome}-02-referencia.png"),full_page=True)
         page.get_by_role("button",name="Menor tarifa confirmada",exact=True).click()
@@ -87,6 +89,7 @@ def executar(browser, nome, viewport):
         alternativas.first.click()
         expect(detalhe.get_by_text("R$ 5,40",exact=True)).to_be_visible()
         expect(detalhe.get_by_text("Alternativa selecionada 3",exact=False)).to_be_visible()
+        print(f"PASS {nome}: ordenação e seleção de alternativa",flush=True)
         detalhe.scroll_into_view_if_needed()
         page.screenshot(path=str(PASTA/f"{nome}-03-confirmada.png"),full_page=True)
         page.get_by_role("checkbox",name="Priorizar menos caminhada").click()
@@ -94,6 +97,12 @@ def executar(browser, nome, viewport):
         estado["modo"]="atrasado"
         buscar.click()
         expect(page.get_by_text("Calculando...",exact=True)).to_be_visible()
+        # Confirmar que a requisição foi interceptada antes de invalidá-la.
+        for _ in range(30):
+            if pendentes:
+                break
+            page.wait_for_timeout(100)
+        assert pendentes, "A consulta atrasada não chegou ao interceptador"
         page.get_by_role("button",name="Ônibus",exact=True).click()
         expect(buscar).to_be_visible()
         # A pesquisa anterior já foi invalidada; completar o request antigo
@@ -104,10 +113,12 @@ def executar(browser, nome, viewport):
             except Exception:
                 pass
         expect(detalhe).to_have_count(0)
+        print(f"PASS {nome}: cancelamento de consulta desatualizada",flush=True)
         estado["modo"]="erro"
         buscar.click()
         expect(page.get_by_text("Provedor indisponível no teste",exact=True)).to_be_visible()
         assert pedidos[-1]["priorizar_menos_caminhada"] is True
+        assert pedidos[-1]["modal"]=="onibus"
         estado["modo"]="invalido"
         buscar.click()
         expect(page.get_by_text("O serviço retornou um trajeto em formato inválido.",exact=True)).to_be_visible()
@@ -126,8 +137,15 @@ def executar(browser, nome, viewport):
 if __name__=="__main__":
     with sync_playwright() as p:
         browser=p.chromium.launch(headless=True)
+        falhas=[]
         try:
-            executar(browser,"desktop",{"width":1440,"height":900})
-            executar(browser,"mobile",{"width":390,"height":844})
+            for nome,viewport in (("desktop",{"width":1440,"height":900}),("mobile",{"width":390,"height":844})):
+                try:
+                    executar(browser,nome,viewport)
+                except Exception:
+                    falhas.append(nome)
+                    traceback.print_exc()
         finally:
             browser.close()
+        if falhas:
+            raise SystemExit("Falhas E2E: "+", ".join(falhas))

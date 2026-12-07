@@ -294,8 +294,8 @@ export default function Home(){
          </View>
          <PainelRolavel mobile={mobile} id="citizen-search-scroll">
            <View style={v.modeBar}>
-             <Pressable onPress={()=>{setModal("todos");invalidarRota();}} style={[v.modeItem,modal==="todos"&&v.modeActive]} accessibilityRole="button" accessibilityState={{selected:modal==="todos"}}><Text style={[v.modeText,modal==="todos"&&v.modeTextActive]}>Todos</Text></Pressable>
-             {transportes.map(t=><Pressable key={t.id} onPress={()=>{setModal(t.id);invalidarRota();}} style={[v.modeItem,modal===t.id&&v.modeActive]} accessibilityRole="button" accessibilityState={{selected:modal===t.id}}>
+             <Pressable onPress={()=>{setModal("todos");invalidarRota();}} style={[v.modeItem,modal==="todos"&&v.modeActive]} accessibilityRole="button" accessibilityLabel="Todos" accessibilityState={{selected:modal==="todos"}}><Text style={[v.modeText,modal==="todos"&&v.modeTextActive]}>Todos</Text></Pressable>
+             {transportes.map(t=><Pressable key={t.id} onPress={()=>{setModal(t.id);invalidarRota();}} style={[v.modeItem,modal===t.id&&v.modeActive]} accessibilityRole="button" accessibilityLabel={t.id==="ferroviario"?"Metrô / trem":t.nome} accessibilityState={{selected:modal===t.id}}>
                <Icone name={t.icone} size={15} color={modal===t.id?"#0069d2":"#667c92"}/><Text style={[v.modeText,modal===t.id&&v.modeTextActive]}>{t.id==="ferroviario"?"Metrô / trem":t.nome}</Text>
              </Pressable>)}
            </View>
@@ -330,10 +330,10 @@ export default function Home(){
            {modal!=="ape"&&<View style={{marginTop:15,gap:8}}>
              <Text style={{fontSize:12,fontWeight:"600",color:"#445b74"}}>Pagamento e perfil tarifário</Text>
              <View style={{flexDirection:"row",flexWrap:"wrap",gap:6}}>
-               {([ [null,"Não informar"],["dinheiro","Dinheiro"],["bilhete_unico","Bilhete Único"],["top","Cartão TOP"],["top_bilhete_unico","TOP + Bilhete Único"] ] as const).map(([id,nome])=><Pressable key={nome} disabled={carregando} accessibilityRole="button" accessibilityState={{selected:pagamento===id}} onPress={()=>{setPagamento(id);invalidarRota();}} style={[v.modeItem,pagamento===id&&v.modeActive]}><Text style={v.modeText}>{nome}</Text></Pressable>)}
+               {([ [null,"Não informar"],["dinheiro","Dinheiro"],["bilhete_unico","Bilhete Único"],["top","Cartão TOP"],["top_bilhete_unico","TOP + Bilhete Único"] ] as const).map(([id,nome])=><Pressable key={nome} disabled={carregando} accessibilityRole="button" accessibilityLabel={nome} accessibilityState={{selected:pagamento===id}} onPress={()=>{setPagamento(id);invalidarRota();}} style={[v.modeItem,pagamento===id&&v.modeActive]}><Text style={v.modeText}>{nome}</Text></Pressable>)}
              </View>
              <View style={{flexDirection:"row",flexWrap:"wrap",gap:6}}>
-               {([["comum","Comum"],["estudante","Estudante"],["vale_transporte","Vale-transporte"]]).map(([id,nome])=><Pressable key={id} disabled={carregando} accessibilityRole="button" accessibilityState={{selected:perfil===id}} onPress={()=>{setPerfil(id);setElegivel(false);invalidarRota();}} style={[v.modeItem,perfil===id&&v.modeActive]}><Text style={v.modeText}>{nome}</Text></Pressable>)}
+               {([["comum","Comum"],["estudante","Estudante"],["vale_transporte","Vale-transporte"]]).map(([id,nome])=><Pressable key={id} disabled={carregando} accessibilityRole="button" accessibilityLabel={nome} accessibilityState={{selected:perfil===id}} onPress={()=>{setPerfil(id);setElegivel(false);invalidarRota();}} style={[v.modeItem,perfil===id&&v.modeActive]}><Text style={v.modeText}>{nome}</Text></Pressable>)}
              </View>
              {perfil!=="comum"&&<Pressable disabled={carregando} accessibilityRole="checkbox" accessibilityState={{checked:elegivel}} onPress={()=>{setElegivel(x=>!x);invalidarRota();}}><Text style={{fontSize:12,color:"#445b74"}}>{elegivel?"☑":"☐"} Declaro possuir o benefício e créditos elegíveis.</Text></Pressable>}
              <Text style={{fontSize:11,color:"#60768f"}}>O cálculo considera uma nova viagem sem integrações anteriores. Valores dependem das regras verificadas.</Text>
