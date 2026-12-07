@@ -4,6 +4,7 @@ from zoneinfo import ZoneInfo
 import unicodedata
 import re
 from urllib.parse import urlparse
+from .tarifas_artesp import eh_artesp, referencia_artesp
 
 FONTE = "https://www.sptrans.com.br/tarifas"
 INICIO = date(2026, 1, 6)
@@ -56,6 +57,21 @@ def calcular_tarifa_real(etapas, pagamento=None, perfil="comum", elegivel=False)
         return resposta("confirmada", 0, "Sem embarques.")
     if not embarques:
         return resposta("indisponivel", motivo="Etapas ausentes.")
+    if any(eh_artesp(e) for e in embarques):
+        referencias = [r for e in embarques if (r := referencia_artesp(e, datetime.now(SP).date())) is not None]
+        # Uma referência individual não é o total da viagem. Não presumir
+        # desconto, seção, uso do Bilhete Único ou soma de integrações.
+        if (len(embarques) == len(referencias) == 1 and pagamento == "top"
+                and perfil == "comum" and referencias[0]["sem_secao_identificada"]
+                and referencias[0]["servico"] == "comum"):
+            ref = referencias[0]
+            return {**resposta("confirmada", ref["centavos"], "Tarifa autorizada integral da linha, com TOP comum e início de nova cadeia."),
+                    "fonte": ref["fonte_url"], "verificado_em": ref["verificado_em"],
+                    "referencias_artesp": referencias}
+        motivo = ("Tarifas integrais de referência disponíveis por linha; pagamento, seção, serviço ou integração não confirmados."
+                  if referencias else "Linha ARTESP sem tarifa vigente e identificação verificada.")
+        return {**resposta("parcial" if referencias else "indisponivel", motivo=motivo),
+                "referencias_artesp": referencias}
     tipos = [sistema(e) for e in embarques]
     if None in tipos:
         return resposta("indisponivel", motivo="Operador ou modalidade sem regra verificada.")

@@ -74,7 +74,7 @@ def main():
             # Primeiro candidato é provisório; revisão humana obrigatória.
             evidencia["coordenadas_provisorias"] = {"origem":a[0],"destino":b[0]}
             pedido = RotaRealPedido(origem=a[0], destino=b[0], modal=modal, partida=partida,
-                                   pagamento="bilhete_unico", perfil_tarifario="comum")
+                                   pagamento="top" if categoria=="intermunicipal" else "bilhete_unico", perfil_tarifario="comum")
             with patch.object(transitous_api, "_json_http", side_effect=capturar):
                 resposta = rota_real(pedido)
             evidencia["resposta_app"] = resposta
@@ -83,6 +83,7 @@ def main():
                 "alternativas":len(alternativas),
                 "cronologia_consistente":sum(r.get("validacao_horarios")=="cronologia_consistente" for r in alternativas),
                 "tarifas_confirmadas":sum(r.get("tarifa",{}).get("status")=="confirmada" for r in alternativas),
+                "com_referencias_artesp":sum(bool(r.get("tarifa",{}).get("referencias_artesp")) for r in alternativas),
                 "geometria_completa":sum(r.get("geometria_completa") is True for r in alternativas),
                 "operadores":sorted({e["operador"] for r in alternativas for e in r.get("etapas",[]) if e.get("operador")}),
                 "categoria_requer_revisao":categoria,

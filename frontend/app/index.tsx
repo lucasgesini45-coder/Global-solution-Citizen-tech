@@ -22,7 +22,7 @@ type Modal = "todos"|"ferroviario"|"onibus"|"ape";
 type Endereco = {nome:string;lat:number;lon:number;fonte:string};
 type Trecho = {modal:string;linha?:string|null;cor_linha?:string|null;paradas?:{nome:string;lat:number;lon:number}[];destino_linha?:string|null;de:string;para:string;tempo_min:number;trajeto:number[][]};
 type Etapa = Omit<Trecho,"tempo_min"|"de"|"para"> & {tempo_min:number|null;de:string|null;para:string|null;operador?:string|null;embarque?:string|null;desembarque?:string|null;horario_tipo?:string;geometria_disponivel?:boolean};
-type Resultado = {tipo:string;fonte:string;tempo_min:number;distancia_m:number|null;tarifa_centavos:number|null;seguranca:{status:string};trajeto:number[][];trechos?:Trecho[];etapas?:Etapa[];alternativas?:Resultado[];baldeacoes?:number|null;classificacoes?:string[];tarifa?:{status:string;motivo?:string|null;fonte?:string|null;verificado_em?:string|null};aviso:string;modal?:string;caminhada_m?:number|null;caminhada_longa?:boolean;acessibilidade?:{status:string;aviso:string;solicitou_sem_degraus?:boolean}};
+type Resultado = {tipo:string;fonte:string;tempo_min:number;distancia_m:number|null;tarifa_centavos:number|null;seguranca:{status:string};trajeto:number[][];trechos?:Trecho[];etapas?:Etapa[];alternativas?:Resultado[];baldeacoes?:number|null;classificacoes?:string[];tarifa?:{status:string;motivo?:string|null;fonte?:string|null;verificado_em?:string|null;referencias_artesp?:{linha:string;centavos:number;empresa:string;fonte_url:string;secoes_centavos?:number[]}[]};aviso:string;modal?:string;caminhada_m?:number|null;caminhada_longa?:boolean;acessibilidade?:{status:string;aviso:string;solicitou_sem_degraus?:boolean}};
 type Consulta = {resposta:string;origem_resposta:string;fontes:{referencia:string;data_verificacao:string}[];sugestoes:string[];aviso:string|null;rota:Resultado|null};
 type RotaDemo = {ordem:number;tempo_total_min:number;espera_min:number;caminhada_m:number;baldeacoes:number;saida:string;chegada:string;custo:{centavos:number|null;confirmado:boolean};seguranca:{status:string};acessibilidade:string;trechos:{tipo:string;modal:string|null;linha:string|null}[]};
 type RespostaDemo = {modo:string;origem_dados:string;cenario:string;partida_exemplo:string;aviso:string;resultado:{rotas:RotaDemo[];erro?:{mensagem:string}|null}};
@@ -112,7 +112,7 @@ export default function Home(){
  const [fotoBase,setFotoBase]=useState(false);
  const [evitarEscadas,setEvitarEscadas]=useState(false);
  const [menosCaminhada,setMenosCaminhada]=useState(false);
- const [pagamento,setPagamento]=useState<"dinheiro"|"bilhete_unico"|null>(null);
+ const [pagamento,setPagamento]=useState<"dinheiro"|"bilhete_unico"|"top"|null>(null);
  const [perfil,setPerfil]=useState("comum");
  const [elegivel,setElegivel]=useState(false);
  const [filtro,setFiltro]=useState("mais_rapido");
@@ -286,7 +286,7 @@ export default function Home(){
            {modal!=="ape"&&<View style={{marginTop:15,gap:8}}>
              <Text style={{fontSize:12,fontWeight:"600",color:"#445b74"}}>Pagamento e perfil tarifário</Text>
              <View style={{flexDirection:"row",flexWrap:"wrap",gap:6}}>
-               {([ [null,"Não informar"],["dinheiro","Dinheiro"],["bilhete_unico","Bilhete Único"] ] as const).map(([id,nome])=><Pressable key={nome} disabled={carregando} accessibilityRole="button" accessibilityState={{selected:pagamento===id}} onPress={()=>{setPagamento(id);setResultado(null);}} style={[v.modeItem,pagamento===id&&v.modeActive]}><Text style={v.modeText}>{nome}</Text></Pressable>)}
+               {([ [null,"Não informar"],["dinheiro","Dinheiro"],["bilhete_unico","Bilhete Único"],["top","Cartão TOP"] ] as const).map(([id,nome])=><Pressable key={nome} disabled={carregando} accessibilityRole="button" accessibilityState={{selected:pagamento===id}} onPress={()=>{setPagamento(id);setResultado(null);}} style={[v.modeItem,pagamento===id&&v.modeActive]}><Text style={v.modeText}>{nome}</Text></Pressable>)}
              </View>
              <View style={{flexDirection:"row",flexWrap:"wrap",gap:6}}>
                {([["comum","Comum"],["estudante","Estudante"],["vale_transporte","Vale-transporte"]]).map(([id,nome])=><Pressable key={id} disabled={carregando} accessibilityRole="button" accessibilityState={{selected:perfil===id}} onPress={()=>{setPerfil(id);setElegivel(false);setResultado(null);}} style={[v.modeItem,perfil===id&&v.modeActive]}><Text style={v.modeText}>{nome}</Text></Pressable>)}
@@ -340,6 +340,7 @@ export default function Home(){
             <Text style={v.recommendedBadge}>{"TRAJETO DISPONÍVEL · "+(resultado.modal==="onibus"?"ÔNIBUS":resultado.modal==="ferroviario"?"METRÔ / TREM":resultado.modal==="todos"?"TRANSPORTE PÚBLICO":"A PÉ")}</Text>
             <View style={v.recommendedTop}><Text style={v.duration}>{resultado.tempo_min} min</Text><Text style={v.fare}>{resultado.tarifa_centavos===null?"Tarifa não informada":resultado.tarifa_centavos===0?"Gratuito":"R$ "+(resultado.tarifa_centavos/100).toFixed(2).replace(".",",")}</Text></View>
             <Text style={v.routeSequenceText}>Fonte: {resultado.fonte}</Text>
+            {resultado.tarifa?.referencias_artesp?.map((ref,i)=><View key={i} style={{marginTop:8,padding:8,backgroundColor:"#EDF5FC",borderRadius:8}}><Text style={{fontSize:12,color:"#234C77",fontWeight:"600"}}>ARTESP {ref.linha} · Tarifa integral R$ {(ref.centavos/100).toFixed(2).replace(".",",")}</Text><Text style={{fontSize:11,color:"#526a82"}}>{ref.empresa} · Referência individual, não representa o total da viagem.{ref.secoes_centavos?.length?" Há tarifas por seção.":""}</Text><Text selectable style={{fontSize:10,color:"#526a82"}}>{ref.fonte_url}</Text></View>)}
             {!!resultado.tarifa?.motivo&&<Text style={v.routeDisclaimer}>{resultado.tarifa.motivo}{resultado.tarifa.fonte?" · Fonte: "+resultado.tarifa.fonte:""}</Text>}
             <View style={v.itineraryHeader}>
               <Text style={v.itineraryHeading}>Etapas da viagem</Text>
