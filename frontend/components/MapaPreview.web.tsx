@@ -23,6 +23,14 @@ function getMapLibre(): MapLibreApi | undefined {
  return (window as unknown as {maplibregl?:MapLibreApi}).maplibregl;
 }
 
+// Estado de renderização observável no próprio elemento do mapa.
+// A assinatura representa o GeoJSON enviado à fonte, não uma rota inventada.
+function assinaturaRota(features:any[]):string {
+ const texto=JSON.stringify(features.map(f=>f.geometry.coordinates));
+ let hash=2166136261;
+ for(let i=0;i<texto.length;i++)hash=Math.imul(hash^texto.charCodeAt(i),16777619);
+ return (hash>>>0).toString(16);
+}
 let loadingScript: Promise<MapLibreApi> | null = null;
 function loadMapLibre(): Promise<MapLibreApi> {
  const loaded = getMapLibre();
@@ -93,6 +101,26 @@ export default function MapaPreview({pontos=[],height=365,trajeto=[],trechos=[],
        setPronto(true);setErro("");
        map.resize();
      });
+     map.on("idle",()=>{
+       if(!active||!containerRef.current)return;
+       const el=containerRef.current;
+       try{
+         // A base deve ter feições efetivamente renderizadas, além do canvas.
+         const base=map.queryRenderedFeatures().some((f:any)=>f.source!=="citizen-route"&&f.source!=="citizen-route-stations");
+         el.dataset.mapReady=map.isStyleLoaded()&&map.areTilesLoaded()&&base?"true":"false";
+         const fonte=map.getSource("citizen-route");
+         const dados=fonte?.serialize()?.data;
+         const features=Array.isArray(dados?.features)?dados.features:[];
+         el.dataset.routeFeatures=String(features.length);
+         el.dataset.routeFingerprint=assinaturaRota(features);
+         el.dataset.routeRendered=String(map.getLayer("citizen-route-line")?
+           map.queryRenderedFeatures(undefined,{layers:["citizen-route-line"]}).length:0);
+       }catch(e){
+         el.dataset.mapReady="false";
+         el.dataset.routeRendered="0";
+         console.warn("Não foi possível conferir o estado do mapa:",e);
+       }
+     });
      map.on("error",(event:{error?:{message?:string}})=>{
        if(active&&!map.loaded())setErro("Falha ao carregar o Positron. Confira sua conexão e o acesso ao OpenFreeMap. "+(event?.error?.message||""));
      });
@@ -160,6 +188,10 @@ export default function MapaPreview({pontos=[],height=365,trajeto=[],trechos=[],
    const map=mapRef.current;
    if(!pronto||!map)return;
    const lista=JSON.parse(linhas) as Trecho[];
+   if(containerRef.current){
+     containerRef.current.dataset.routeRendered="0";
+     delete containerRef.current.dataset.routeFingerprint;
+   }
    const id="citizen-route";
    const cores:Record<string,string>={WALK:"#5F6D7E",BUS:"#0071e3",SUBWAY:"#7155c8",SUBURBAN:"#7155c8",REGIONAL_RAIL:"#7155c8",RAIL:"#7155c8",TRAM:"#7155c8",METRO:"#7155c8"};
    const featureList=lista.flatMap((t,i)=>{
@@ -217,6 +249,7 @@ export default function MapaPreview({pontos=[],height=365,trajeto=[],trechos=[],
    {React.createElement("div",{
      ref:containerRef,
      "aria-label":"Mapa OpenFreeMap Positron",
+     "data-testid":"mapa-real",
      style:{width:"100%",height:"100%",cursor:pickMode?"crosshair":"grab"}
    })}
    <View pointerEvents="none" style={{position:"absolute",top:15,left:15,backgroundColor:"rgba(255,255,255,.95)",paddingHorizontal:12,paddingVertical:9,borderRadius:12}}>
