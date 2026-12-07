@@ -69,3 +69,9 @@ Todos os 5 workflows aprovados. 276 testes, 1 aviso, 2 subtestes, cobertura 1212
 
 ## Revisão H12
 [Relatório](revisao-h12-pessoa2.md). Correção de identificação e apresentação de transferência interna com fonte e lacuna explícita; não comprova percurso físico nem distância interna. Nova CI pendente.
+
+## Resultado visual — be639be, 07/12/2026
+[CI 47875117533](https://github.com/lucasgesini45-coder/Global-solution-Citizen-tech/actions/runs/47875117533), artefato 16084222662 inspecionado. H12 alternativa 2 em desktop e mobile: HTTP 200, latências 1,410 e 1,484 s; quatro features reais, fingerprint ddb62aa6 em ambos, 6/7 feições renderizadas, dois marcadores, sem sobreposição, zero exceções JS e falhas de rede registradas. Viewports 1440x900 e 390x844, mapas 694x431 e 332x390. Capturas do mapa, aviso, tarifa e etapa inspecionadas: cores Esmeralda/Amarela coerentes, lacuna informada, referência R$5,40 condicionada, instrução e fonte exibidas. Mobile com intervalo de 14 px entre painéis. Aprovação visual web nos cenários testados; não comprova percurso interno ou dispositivo nativo. Sugestões de endereço controladas; rota e mapa reais. Todos os seis workflows aprovados; 286 testes, 1 aviso, 2 subtestes, cobertura 1236/1360=90,88%; homologação 12/12 respostas, p95 1,883 s, não aprovação independente integral. Nenhuma correção visual adicional necessária nesta rodada.
+
+## Caminhadas
+[Auditoria geométrica](auditoria-caminhadas-pessoa2.md): 30/31 etapas com distância e geometria, maior diferença por etapa 2,345 m. Consistência com geometria do próprio provedor, não validação cartográfica independente. H12 permanece sem distância interna.
