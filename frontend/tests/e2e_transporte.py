@@ -2,6 +2,7 @@
 não consultas reais nem prova de funcionamento de serviços externos."""
 import json
 import os
+import re
 from pathlib import Path
 from playwright.sync_api import sync_playwright, expect
 
@@ -76,7 +77,7 @@ def executar(browser, nome, viewport):
         detalhe.scroll_into_view_if_needed()
         page.screenshot(path=str(PASTA/f"{nome}-02-referencia.png"),full_page=True)
         page.get_by_role("button",name="Menor tarifa confirmada",exact=True).click()
-        alternativas=page.get_by_role("button",name=r"Alternativa",exact=False)
+        alternativas=page.get_by_role("button",name=re.compile(r"^Alternativa \d+ ·"))
         expect(alternativas.first).to_contain_text("Alternativa 3")
         expect(alternativas.nth(1)).to_contain_text("Alternativa 2")
         page.get_by_role("button",name="Ver todas as 4 alternativas").click()
