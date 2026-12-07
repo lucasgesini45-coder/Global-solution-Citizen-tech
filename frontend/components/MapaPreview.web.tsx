@@ -3,7 +3,7 @@ import { Text, View } from "react-native";
 
 type Ponto = {lat:number;lon:number;nome?:string;tipo?:string};
 type Trecho = {modal:string;trajeto:number[][];linha?:string|null;cor_linha?:string|null;paradas?:{nome:string;lat:number;lon:number}[]};
-type Props = {url:string;trajeto?:number[][];trechos?:Trecho[];pontos?:Ponto[];height?:number;pickMode?:"origem"|"destino"|null;onMapPick?:(lat:number,lon:number)=>void};
+type Props = {posicao?:{lat:number;lon:number}|null;seguir?:boolean;url:string;trajeto?:number[][];trechos?:Trecho[];pontos?:Ponto[];height?:number;pickMode?:"origem"|"destino"|null;onMapPick?:(lat:number,lon:number)=>void};
 
 type MapLibreApi = {
  Map: new (options: Record<string, unknown>) => any;
@@ -66,10 +66,11 @@ function loadMapLibre(): Promise<MapLibreApi> {
 }
 
 /** Usa DOM direto no Expo Web: MapLibre não funciona com segurança em iframe srcDoc. */
-export default function MapaPreview({pontos=[],height=365,trajeto=[],trechos=[],pickMode=null,onMapPick}:Props) {
+export default function MapaPreview({pontos=[],height=365,trajeto=[],trechos=[],pickMode=null,onMapPick,posicao=null,seguir=false}:Props) {
  const containerRef=useRef<HTMLDivElement|null>(null);
  const mapRef=useRef<any>(null);
  const markersRef=useRef<any[]>([]);
+ const gpsMarker=useRef<any>(null);
  const pickModeRef=useRef(pickMode);
  const onMapPickRef=useRef(onMapPick);
  pickModeRef.current=pickMode;
@@ -142,6 +143,7 @@ export default function MapaPreview({pontos=[],height=365,trajeto=[],trechos=[],
      active=false;
      if(timeout)clearTimeout(timeout);
      markersRef.current.forEach(marker=>marker.remove());markersRef.current=[];
+     gpsMarker.current?.remove();gpsMarker.current=null;
      mapRef.current?.remove();mapRef.current=null;
    };
  },[]);
@@ -253,6 +255,18 @@ export default function MapaPreview({pontos=[],height=365,trajeto=[],trechos=[],
    return ()=>{map.off("idle",apply);};
  },[linhas,pronto]);
 
+ useEffect(()=>{
+   const map=mapRef.current, lib=getMapLibre();
+   if(!pronto||!map||!lib)return;
+   if(!posicao){gpsMarker.current?.remove();gpsMarker.current=null;return;}
+   if(!gpsMarker.current){
+     const el=document.createElement("div");
+     el.setAttribute("aria-label","Sua localização atual");
+     Object.assign(el.style,{width:"20px",height:"20px",border:"3px solid white",boxSizing:"border-box",background:"#0071e3",borderRadius:"50%",boxShadow:"0 0 0 9px rgba(0,113,227,.22)"});
+     gpsMarker.current=new lib.Marker({element:el,anchor:"center"}).setLngLat([posicao.lon,posicao.lat]).addTo(map);
+   }else gpsMarker.current.setLngLat([posicao.lon,posicao.lat]);
+   if(seguir)map.easeTo({center:[posicao.lon,posicao.lat],zoom:Math.max(map.getZoom(),16),duration:450});
+ },[pronto,posicao?.lat,posicao?.lon,seguir,linhas]);
  return <View style={{height,width:"100%",borderRadius:18,overflow:"hidden",backgroundColor:"#eff3f7",position:"relative"}}>
    {React.createElement("div",{
      ref:containerRef,

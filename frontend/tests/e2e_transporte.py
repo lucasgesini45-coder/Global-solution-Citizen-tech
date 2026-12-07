@@ -57,7 +57,7 @@ def executar(browser, nome, viewport):
         r.fulfill(json={**opcoes[0],"alternativas":opcoes},headers=headers)
     page.route("http://127.0.0.1:8000/**",api)
     try:
-        page.goto(BASE,wait_until="domcontentloaded",timeout=60000)
+        page.goto(BASE.rstrip("/") + "/projeto",wait_until="domcontentloaded",timeout=60000)
         buscar=page.get_by_role("button",name="Encontrar trajeto")
         expect(buscar).to_be_visible(timeout=30000)
         page.screenshot(path=str(PASTA/f"{nome}-01-inicial.png"),full_page=True)

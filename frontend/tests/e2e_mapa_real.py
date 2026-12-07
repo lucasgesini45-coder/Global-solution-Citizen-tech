@@ -98,7 +98,7 @@ def executar(browser,nome,viewport,origem,destino,modal):
     page.on("requestfailed",lambda r:falhas.append({"url":r.url,"erro":r.failure}) if r.url.startswith(API) or "openfreemap.org" in r.url or "unpkg.com/maplibre-gl" in r.url else None)
     e={"viewport":viewport,"consultado_em":datetime.now(timezone.utc).isoformat(),"modo":"real_sem_interceptacao","status":"falha"}
     try:
-        page.goto(BASE,wait_until="domcontentloaded",timeout=60000)
+        page.goto(BASE.rstrip("/") + "/projeto",wait_until="domcontentloaded",timeout=60000)
         buscar=page.get_by_role("button",name="Encontrar trajeto")
         expect(buscar).to_be_visible(timeout=30000)
         mapa=page.get_by_test_id("mapa-real")

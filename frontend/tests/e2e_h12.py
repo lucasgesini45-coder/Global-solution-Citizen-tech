@@ -53,7 +53,7 @@ def executar(browser,nome,viewport):
     e={"cenario":"H12","viewport":viewport,"consultado_em":datetime.now(timezone.utc).isoformat(),
        "modo":"rota_real_e_tiles_reais_sugestoes_controladas","origem":ORIGEM,"destino":DESTINO,"status":"falha"}
     try:
-        page.goto(BASE,wait_until="domcontentloaded",timeout=60000)
+        page.goto(BASE.rstrip("/") + "/projeto",wait_until="domcontentloaded",timeout=60000)
         buscar=page.get_by_role("button",name="Encontrar trajeto")
         expect(buscar).to_be_visible(timeout=30000)
         escolher(page,"ORIGEM",ORIGEM)
