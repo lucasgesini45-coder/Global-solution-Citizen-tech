@@ -84,6 +84,7 @@ def main():
                 "cronologia_consistente":sum(r.get("validacao_horarios")=="cronologia_consistente" for r in alternativas),
                 "tarifas_confirmadas":sum(r.get("tarifa",{}).get("status")=="confirmada" for r in alternativas),
                 "com_referencias_artesp":sum(bool(r.get("tarifa",{}).get("referencias_artesp")) for r in alternativas),
+                "com_integracao_documentada":sum(bool(r.get("tarifa",{}).get("referencias_integracao")) for r in alternativas),
                 "geometria_completa":sum(r.get("geometria_completa") is True for r in alternativas),
                 "operadores":sorted({e["operador"] for r in alternativas for e in r.get("etapas",[]) if e.get("operador")}),
                 "categoria_requer_revisao":categoria,

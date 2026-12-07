@@ -5,6 +5,7 @@ import unicodedata
 import re
 from urllib.parse import urlparse
 from .tarifas_artesp import eh_artesp, referencia_artesp
+from .integracoes_artesp import avaliar_integracao
 
 FONTE = "https://www.sptrans.com.br/tarifas"
 INICIO = date(2026, 1, 6)
@@ -59,6 +60,10 @@ def calcular_tarifa_real(etapas, pagamento=None, perfil="comum", elegivel=False)
         return resposta("indisponivel", motivo="Etapas ausentes.")
     if any(eh_artesp(e) for e in embarques):
         referencias = [r for e in embarques if (r := referencia_artesp(e, datetime.now(SP).date())) is not None]
+        tipos_integracao = ["artesp" if eh_artesp(e) else sistema(e) for e in embarques]
+        integrada_artesp = avaliar_integracao(embarques, tipos_integracao, referencias, pagamento, perfil, elegivel, datetime.now(SP).date())
+        if integrada_artesp is not None:
+            return {**resposta(integrada_artesp["status"]), **integrada_artesp}
         # Uma referência individual não é o total da viagem. Não presumir
         # desconto, seção, uso do Bilhete Único ou soma de integrações.
         if (len(embarques) == len(referencias) == 1 and pagamento == "top"
@@ -99,13 +104,28 @@ def calcular_tarifa_real(etapas, pagamento=None, perfil="comum", elegivel=False)
         return resposta("indisponivel", motivo="Perfil sem regra ou elegibilidade declarada.")
     if pagamento == "dinheiro" and perfil == "comum" and all(t == "onibus" for t in tipos):
         return resposta("confirmada", 530 * len(tipos), "Pagamento em dinheiro por embarque.")
-    if pagamento != "bilhete_unico":
+    if pagamento == "top" and perfil in {"comum", "vale_transporte"} and tipos == ["trilhos"]:
+        return {**resposta("confirmada", VALORES[perfil][1], "Tarifa unitária TOP; créditos elegíveis."), "fonte": "https://www.metro.sp.gov.br/sua-viagem/bilhetes-cartoes/"}
+    if pagamento not in {"bilhete_unico", "top"}:
         return resposta("indisponivel", motivo="Forma de pagamento sem regra verificada.")
+    if pagamento == "top" and (perfil not in {"comum", "vale_transporte"} or not all(t == "trilhos" for t in tipos)):
+        return resposta("indisponivel", motivo="TOP não substitui Bilhete Único municipal.")
     onibus, trilhos, integrada = VALORES[perfil]
     if len(tipos) == 1:
         return resposta("confirmada", onibus if tipos[0] == "onibus" else trilhos,
                         "Tarifa unitária; pressupõe crédito vigente e ausência de integração anterior.")
     if tipos.count("trilhos") > 1:
+        # A igualdade de nome da estação não prova passagem pela área paga.
+        # Exibir uma referência condicionada, nunca um total garantido.
+        livres = {"bras","luz","palmeiras-barra funda","palmeiras barra funda","tamanduatei"}
+        def estacao(x):
+            return normalizar(x).removeprefix("estacao ").strip()
+        if all(t == "trilhos" for t in tipos) and all(
+            estacao(a.get("para")) == estacao(b.get("de")) in livres
+            for a,b in zip(embarques,embarques[1:])):
+            motivo = "Tarifa ferroviária única se todas as transferências ocorrerem dentro da área paga das estações identificadas."
+            return {**resposta("parcial", motivo=motivo),
+                    "referencias_integracao":[{"centavos":trilhos,"fonte_url":"https://www.metro.sp.gov.br/sua-viagem/bilhetes-cartoes/","condicao":motivo}]}
         return resposta("indisponivel", motivo="Transferência ferroviária sem confirmação de área paga.")
     linhas = [e.get("linha") for e,t in zip(embarques,tipos) if t == "onibus"]
     if any(not l for l in linhas) or len(set(linhas)) != len(linhas):
@@ -116,7 +136,7 @@ def calcular_tarifa_real(etapas, pagamento=None, perfil="comum", elegivel=False)
         return resposta("confirmada", onibus, "Integração municipal dentro da janela.")
     if perfil == "estudante" and tipos.count("trilhos") == 1 and 1 <= len(linhas) <= 3 and janela < 7200:
         return resposta("confirmada", integrada, "Integração estudantil dentro da janela de duas horas.")
-    if perfil in {"comum", "vale_transporte"} and tipos.count("trilhos") == 1 and tipos[0] == "onibus":
+    if perfil in {"comum", "vale_transporte"} and tipos.count("trilhos") == 1 :
         limite_bus = 3 if perfil == "comum" else 1
         if len(linhas) <= limite_bus and janela < 10800 and (horarios[tipos.index("trilhos")] - horarios[0]).total_seconds() < 7200:
             # Tarifas especiais de madrugada não são calculadas nesta versão.

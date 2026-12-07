@@ -1,0 +1,150 @@
+{
+  "verificado_em": "2026-12-07",
+  "revisar_ate": "2026-12-31",
+  "fonte_top": "https://ajuda.boradetop.com.br/hc/pt-br/articles/44920843917211",
+  "fonte_metro": "https://www.metro.sp.gov.br/sua-viagem/bilhetes-cartoes/",
+  "janela_segundos": 10800,
+  "linhas": {
+    "125": {
+      "comum": 1030,
+      "vale_transporte": 1082,
+      "fonte": "https://emtu.sp.gov.br/sistemas/linha/resultado_imp.htm?numlinha=52480"
+    },
+    "226": {
+      "comum": 1020,
+      "vale_transporte": 1072,
+      "fonte": "https://emtu.sp.gov.br/sistemas/linha/resultado_imp.htm?numlinha=52405"
+    },
+    "245": {
+      "comum": 1030,
+      "vale_transporte": 1082,
+      "fonte": "https://emtu.sp.gov.br/sistemas/linha/resultado_imp.htm?numlinha=52486",
+      "linha5": {
+        "comum": 640,
+        "vale_transporte": 692,
+        "terminal": "Campo Limpo"
+      }
+    },
+    "322": {
+      "comum": 1160,
+      "vale_transporte": 1212,
+      "fonte": "https://emtu.sp.gov.br/sistemas/linha/resultado_imp.htm?numlinha=52364"
+    },
+    "331": {
+      "comum": 1175,
+      "vale_transporte": 1227,
+      "fonte": "https://emtu.sp.gov.br/sistemas/linha/resultado_imp.htm?numlinha=52463"
+    },
+    "513": {
+      "comum": 930,
+      "vale_transporte": 982,
+      "fonte": "https://emtu.sp.gov.br/sistemas/linha/resultado_imp.htm?numlinha=52408",
+      "especial_pendente": true
+    },
+    "551": {
+      "comum": 930,
+      "vale_transporte": 982,
+      "fonte": "https://emtu.sp.gov.br/sistemas/linha/resultado_imp.htm?numlinha=52399",
+      "linha5": {
+        "comum": 540,
+        "vale_transporte": 592,
+        "terminal": "Capão Redondo"
+      }
+    },
+    "558": {
+      "comum": 930,
+      "vale_transporte": 982,
+      "fonte": "https://emtu.sp.gov.br/sistemas/linha/resultado_imp.htm?numlinha=51491",
+      "linha5": {
+        "comum": 540,
+        "vale_transporte": 592,
+        "terminal": "Capão Redondo"
+      }
+    },
+    "563": {
+      "comum": 930,
+      "vale_transporte": 982,
+      "fonte": "https://emtu.sp.gov.br/sistemas/linha/resultado_imp.htm?numlinha=51492",
+      "linha5": {
+        "comum": 540,
+        "vale_transporte": 592,
+        "terminal": "Capão Redondo"
+      }
+    },
+    "032": {
+      "comum": 1105,
+      "vale_transporte": 1157,
+      "fonte": "https://emtu.sp.gov.br/sistemas/linha/resultado_imp.htm?numlinha=54043"
+    },
+    "033": {
+      "comum": 1085,
+      "vale_transporte": 1137,
+      "fonte": "https://emtu.sp.gov.br/sistemas/linha/resultado_imp.htm?numlinha=52388"
+    },
+    "056": {
+      "comum": 1110,
+      "vale_transporte": 1162,
+      "fonte": "https://emtu.sp.gov.br/sistemas/linha/resultado_imp.htm?numlinha=52390",
+      "especial_pendente": true
+    },
+    "078": {
+      "comum": 1030,
+      "vale_transporte": 1082,
+      "fonte": "https://emtu.sp.gov.br/sistemas/linha/resultado_imp.htm?numlinha=52473"
+    },
+    "080": {
+      "comum": 1095,
+      "vale_transporte": 1147,
+      "fonte": "https://emtu.sp.gov.br/sistemas/linha/resultado_imp.htm?numlinha=52354"
+    },
+    "125BI1": {
+      "comum": 1030,
+      "vale_transporte": 1082,
+      "fonte": "https://emtu.sp.gov.br/sistemas/linha/resultado_imp.htm?numlinha=52481"
+    }
+  },
+  "tdi": {
+    "linha": "226",
+    "terminal": "Varginha",
+    "linhas_municipais": [
+      "5630-10",
+      "6003-10",
+      "6016-10",
+      "6016-41",
+      "6031-10",
+      "6034-10",
+      "6050-10",
+      "6053-10",
+      "6056-10",
+      "6056-41",
+      "6057-10",
+      "6061-10",
+      "6062-10",
+      "607M-10",
+      "6083-10",
+      "6092-10",
+      "6093-10",
+      "6099-10",
+      "6115-10",
+      "6115-41",
+      "6116-10",
+      "6120-10",
+      "6726-10",
+      "675G-10",
+      "675X-10",
+      "6970-10",
+      "6L11-10",
+      "N601-11",
+      "N602-11",
+      "N631-11",
+      "N632-11",
+      "N635-11",
+      "N636-11",
+      "N638-11"
+    ],
+    "comum": 630,
+    "vale_transporte": 682,
+    "fonte": "https://emtu.sp.gov.br/sistemas/linha/resultado_imp.htm?numlinha=52405",
+    "fonte_procedimento": "https://ajuda.boradetop.com.br/hc/pt-br/articles/21329668341915"
+  }
+}
