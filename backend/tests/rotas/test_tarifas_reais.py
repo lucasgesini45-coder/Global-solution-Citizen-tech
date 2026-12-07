@@ -48,3 +48,12 @@ def test_caminhada():
 def test_integracao_estudantil_dentro_de_duas_horas():
     trem = {"modal":"RAIL","operador":"CPTM","embarque":"2026-12-07T09:00:00-03:00"}
     assert calcular_tarifa_real([bus(), trem], "bilhete_unico", "estudante", True)["total_centavos"] == 535
+
+
+def test_feed_sptrans_ferrovia_com_identificacao_explicita():
+    etapa={"modal":"SUBWAY","operador":"SPTRANS","route_short_name":"METRÔ L2",
+           "route_id":"br-sao-paulo_METRÔ L2","agency_url":"http://www.sptrans.com.br/?versao=051226",
+           "embarque":"2026-12-07T09:00:00-03:00"}
+    assert calcular_tarifa_real([etapa],"bilhete_unico")["total_centavos"]==540
+    etapa["route_id"]="outro_METRÔ L2"
+    assert calcular_tarifa_real([etapa],"bilhete_unico")["total_centavos"] is None

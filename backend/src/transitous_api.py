@@ -10,7 +10,7 @@ import math
 import os
 import re
 import unicodedata
-from datetime import datetime
+from datetime import datetime, timezone
 from urllib.parse import urlencode
 
 from fastapi import HTTPException
@@ -148,6 +148,9 @@ def _etapas(viagem):
             "linha": linha, "cor_linha": cor,
             "operador": leg.get("agencyName") or None,
             "operador_id": leg.get("agencyId") or None,
+            "route_id": leg.get("routeId") or None,
+            "route_short_name": leg.get("routeShortName") or None,
+            "agency_url": leg.get("agencyUrl") or None,
             "de": a.get("name"), "para": b.get("name"),
             "embarque": inicio.isoformat() if inicio else None,
             "desembarque": fim.isoformat() if fim else None,
@@ -220,7 +223,9 @@ def consultar_transitous(origem, destino, modal: str, priorizar_menos_caminhada:
     if partida is not None:
         if partida.tzinfo is None or partida.utcoffset() is None:
             raise HTTPException(status_code=422, detail="Partida deve incluir fuso horário.")
-        params["time"] = partida.isoformat()
+        partida = partida.astimezone(timezone.utc).replace(microsecond=0)
+        params["time"] = partida.isoformat().replace("+00:00", "Z")
+        params["arriveBy"] = "false"
     # Para caminhada, solicitar rota direta; para transporte público desabilitar
     # rotas diretas que poderiam descartar opções de ônibus/ferrovia.
     if modal == "ape":
@@ -242,6 +247,17 @@ def consultar_transitous(origem, destino, modal: str, priorizar_menos_caminhada:
                 "Não foi possível calcular a rota pelo Transitous: "
                 + str(exc.detail) + " Nenhuma linha fictícia foi desenhada."
             )) from exc
+
+    descartadas_horario = 0
+    def horario_compativel(etapas):
+        nonlocal descartadas_horario
+        if partida is None:
+            return True
+        inicio = _horario(etapas[0].get("embarque"))
+        if inicio is None or inicio < partida:
+            descartadas_horario += 1
+            return False
+        return True
 
     resposta = buscar(params)
     viagens = resposta.get("direct", []) if modal == "ape" else resposta.get("itineraries", [])
@@ -266,7 +282,7 @@ def consultar_transitous(origem, destino, modal: str, priorizar_menos_caminhada:
     opcoes = []
     for v in viagens[:16]:
         etapas, _ = _etapas(v)
-        if not etapas or _numero(v.get("duration")) is None:
+        if not etapas or _numero(v.get("duration")) is None or not horario_compativel(etapas):
             continue
         trechos = _trechos_viagem(v)
         if not trechos:
@@ -293,11 +309,13 @@ def consultar_transitous(origem, destino, modal: str, priorizar_menos_caminhada:
             )]
         for v in viagens[:16]:
             etapas, _ = _etapas(v)
-            if not etapas or _numero(v.get("duration")) is None:
+            if not etapas or _numero(v.get("duration")) is None or not horario_compativel(etapas):
                 continue
             t = _trechos_viagem(v)
             if t and ((modal == "todos" and any(item["modal"] in MODOS_ONIBUS | MODOS_FERROVIARIOS for item in etapas)) or (modal != "todos" and any(item["modal"] in permitidos for item in t))):
                 opcoes.append((v, t))
+    if not opcoes and descartadas_horario:
+        raise HTTPException(status_code=503, detail="O provedor retornou viagens anteriores à partida solicitada ou sem horário inicial verificável.")
     if not opcoes:
         raise HTTPException(status_code=404, detail=(
             "Não foram encontradas viagens com geometria disponível para esse modal, "

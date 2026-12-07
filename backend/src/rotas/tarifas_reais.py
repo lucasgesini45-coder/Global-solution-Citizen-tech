@@ -2,6 +2,8 @@
 from datetime import date, datetime
 from zoneinfo import ZoneInfo
 import unicodedata
+import re
+from urllib.parse import urlparse
 
 FONTE = "https://www.sptrans.com.br/tarifas"
 INICIO = date(2026, 1, 6)
@@ -23,6 +25,16 @@ def sistema(etapa):
     modo = etapa.get("modal")
     if modo == "BUS" and nome == "sptrans":
         return "onibus"
+    # O feed municipal também publica linhas ferroviárias sob agencyName SPTRANS.
+    # Reconhecer o sistema tarifário, não inferir a concessionária real.
+    codigo = normalizar(etapa.get("route_short_name"))
+    rid = normalizar(etapa.get("route_id"))
+    host = urlparse(str(etapa.get("agency_url") or "")).hostname
+    if nome == "sptrans" and host in {"www.sptrans.com.br", "sptrans.com.br"} and rid == "br-sao-paulo_" + codigo:
+        if modo in {"SUBWAY", "METRO"} and re.fullmatch(r"metro l(?:0?[1-5]|15|17)", codigo):
+            return "trilhos"
+        if modo in {"SUBURBAN", "REGIONAL_RAIL", "RAIL"} and re.fullmatch(r"cptm l(?:0?[7-9]|1[0-3])", codigo):
+            return "trilhos"
     if modo in {"SUBWAY", "SUBURBAN", "REGIONAL_RAIL", "RAIL", "METRO"} and nome in {
         "metro de sao paulo", "companhia do metropolitano de sao paulo", "cptm",
         "companhia paulista de trens metropolitanos", "viaquatro", "viamobilidade"
