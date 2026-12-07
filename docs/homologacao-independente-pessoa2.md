@@ -87,3 +87,6 @@ Fonte tarifária municipal e ferroviária: [SPTrans tarifas](https://www.sptrans
 
 ## Cruzamento GTFS executado
 [Relatório de cruzamento GTFS](cruzamento-gtfs-pessoa2.md): 12/12 itinerários, 19/19 etapas com sequência, sentido e calendário base correspondentes; 17/17 janelas de frequência SPTrans compatíveis. H08 possui divergência de 10 min 26 s no desembarque em relação ao candidato ARTESP, H09 diferença inferior a um minuto. A aprovação independente integral permanece pendente.
+
+## Revisão H08 — alternativa substituída na auditoria
+[Revisão da H08](revisao-h08-pessoa2.md): alternativa 6 rejeitada para aceite cruzado. Alternativa 16 (563 + 675K-10) tem saída inicial coincidente, diferenças +11/+26 s e margem de 34 s após caminhada estimada. Horário municipal por frequência e tarifa condicionados; sem homologação integral. Os números anteriores permanecem como evidência histórica.

@@ -63,3 +63,6 @@ Todos os 5 workflows aprovados. 276 testes, 1 aviso, 2 subtestes, cobertura 1212
 
 ## Aquisição e confronto GTFS
 [Relatório](cruzamento-gtfs-pessoa2.md): aquisição 2/2, 17/17 linhas encontradas, 12/12 itinerários corroborados, 19/19 etapas com paradas e sentido correspondentes; H08 divergência temporal relevante, H09 compatibilidade aproximada. RF03/RF05 continuam parciais; não houve importação em produção nem aprovação independente integral.
+
+## Revisão H08 — alternativa substituída na auditoria
+[Revisão da H08](revisao-h08-pessoa2.md): alternativa 6 rejeitada para aceite cruzado. Alternativa 16 (563 + 675K-10) tem saída inicial coincidente, diferenças +11/+26 s e margem de 34 s após caminhada estimada. Horário municipal por frequência e tarifa condicionados; sem homologação integral. Os números anteriores permanecem como evidência histórica.

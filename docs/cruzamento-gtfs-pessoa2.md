@@ -41,3 +41,6 @@ Recuperar itinerário bruto correspondente às etapas selecionadas pelo modo, ro
 
 ## Parecer
 12/12 itinerários corroborados documentalmente pelo GTFS. 19/19 etapas com calendário base, não comprovação de exceções ou operação. 17/17 janelas de frequência compatíveis e H09 aproximado; H08 tem divergência material de horário e conexão. 9/12 valores totais compatíveis e 3/12 condicionados na revisão anterior. Dados de caminhada, área paga, horários efetivos e exceções continuam pendentes. O GTFS da SPTrans foi obtido em espelho e pode compartilhar a origem de dados com Transitous; cruzamento confirma consistência entre versões, não independência integral. 0/12 sob critério integral original, sem rebaixar critério para forçar aceite. Relatório documental; nenhum código de produção alterado.
+
+## Revisão H08 — alternativa substituída na auditoria
+[Revisão da H08](revisao-h08-pessoa2.md): alternativa 6 rejeitada para aceite cruzado. Alternativa 16 (563 + 675K-10) tem saída inicial coincidente, diferenças +11/+26 s e margem de 34 s após caminhada estimada. Horário municipal por frequência e tarifa condicionados; sem homologação integral. Os números anteriores permanecem como evidência histórica.
