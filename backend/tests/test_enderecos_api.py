@@ -32,6 +32,65 @@ class EnderecosTestes(unittest.TestCase):
         self.assertEqual(resultados[0]["nome"], "FIAP Aclimacao, Sao Paulo")
         _buscar_cache.cache_clear()
 
+    def test_cache_expira_sem_reutilizar_endereco_antigo(self):
+        from backend.src import enderecos_api as api
+        _buscar_cache.cache_clear()
+        self.addCleanup(_buscar_cache.cache_clear)
+        agora = [1000.0]
+        primeiro = [{"nome":"Terminal A","lat":-23.55,"lon":-46.63}]
+        segundo = [{"nome":"Terminal B","lat":-23.56,"lon":-46.64}]
+        with patch.object(api.time,"monotonic",side_effect=lambda: agora[0]), patch.object(api,"_consultar_photon",side_effect=[primeiro,segundo]) as consulta:
+            self.assertEqual(_buscar_cache("terminal"),primeiro)
+            agora[0] += api.CACHE_TTL_SEGUNDOS - 1
+            self.assertEqual(_buscar_cache("terminal"),primeiro)
+            self.assertEqual(consulta.call_count,1)
+            agora[0] += 1
+            self.assertEqual(_buscar_cache("terminal"),segundo)
+            self.assertEqual(consulta.call_count,2)
+
+    def test_cache_vazio_expira_e_falhas_nao_sao_armazenadas(self):
+        from backend.src import enderecos_api as api
+        _buscar_cache.cache_clear()
+        self.addCleanup(_buscar_cache.cache_clear)
+        agora=[1000.0]
+        resultado=[{"nome":"Terminal encontrado"}]
+        with patch.object(api.time,"monotonic",side_effect=lambda: agora[0]), patch.object(api,"_consultar_photon",side_effect=[[],HTTPException(status_code=503),resultado]) as consulta:
+            self.assertEqual(_buscar_cache("terminal"),[])
+            self.assertEqual(_buscar_cache("terminal"),[])
+            agora[0] += api.CACHE_VAZIO_TTL_SEGUNDOS
+            with self.assertRaises(HTTPException):
+                _buscar_cache("terminal")
+            self.assertEqual(_buscar_cache("terminal"),resultado)
+            self.assertEqual(consulta.call_count,3)
+
+    def test_cache_limitado_e_remocao_de_expirados(self):
+        from backend.src import enderecos_api as api
+        _buscar_cache.cache_clear()
+        self.addCleanup(_buscar_cache.cache_clear)
+        agora=[1000.0]
+        with patch.object(api.time,"monotonic",side_effect=lambda: agora[0]), patch.object(api,"CACHE_MAX_ENTRADAS",2), patch.object(api,"_consultar_photon",return_value=[{"nome":"Ponto"}]) as consulta:
+            for q in ("consulta A","consulta B","consulta C"):
+                _buscar_cache(q)
+            self.assertEqual(list(api._cache_enderecos),["consulta B","consulta C"])
+            _buscar_cache("consulta B")
+            _buscar_cache("consulta A")
+            self.assertEqual(list(api._cache_enderecos),["consulta B","consulta A"])
+            self.assertEqual(consulta.call_count,4)
+            agora[0] += api.CACHE_TTL_SEGUNDOS
+            _buscar_cache("consulta D")
+            self.assertEqual(list(api._cache_enderecos),["consulta D"])
+
+    def test_limite_http_e_tipo_json_invalidos(self):
+        import io
+        for bruto, limite, mensagem in [(b'{"dados":123}',5,"limite"),(b'[]',20,"inválidos")]:
+            with self.subTest(bruto=bruto), patch("backend.src.enderecos_api.urlopen",return_value=io.BytesIO(bruto)):
+                with self.assertRaises(HTTPException) as e:
+                    _json_http("https://photon.komoot.io/api",max_bytes=limite)
+                self.assertEqual(e.exception.status_code,503)
+                self.assertIn(mensagem,e.exception.detail)
+        with patch("backend.src.enderecos_api.urlopen",return_value=io.BytesIO(b'{}')):
+            self.assertEqual(_json_http("https://photon.komoot.io/api",max_bytes=2),{})
+
     def test_photon_limite_mostra_erro_especifico(self):
         erro = HTTPError("https://photon.komoot.io/api", 429, "rate limit", None, None)
         with patch("backend.src.enderecos_api.urlopen", side_effect=erro), patch("backend.src.enderecos_api.time.sleep"):

@@ -44,3 +44,6 @@ Correções posteriores: testes de fluxo completo da coleta e publicação regio
 
 ## Revisão documental independente (07/12/2026)
 [Homologação independente das 12 viagens](homologacao-independente-pessoa2.md): artefato 16062429633 da execução 47829704381; 12/12 revisadas, 8/12 com tarifa calculada compatível com fonte oficial, 4/12 sem total, 0/12 aprovação integral. P95 1,365 s. CI 47829704353: 266 aprovados, 8/8 módulos acima de 85%, cobertura de linhas 1115/1241 (89,85%).
+
+## Consolidação — base 409e512
+Consulte [aceite-final-pessoa2.md](aceite-final-pessoa2.md) para a matriz atual de aceite, evidências da última CI e riscos. As medições anteriores acima são históricas, não resultados atuais. Cache de geocodificação passa a ter TTL e limite de resposta HTTP explícito em correção posterior, com testes específicos; aguardar nova CI para confirmar.
