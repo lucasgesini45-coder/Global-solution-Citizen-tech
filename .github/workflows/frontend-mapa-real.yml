@@ -1,0 +1,63 @@
+name: Frontend Pessoa 2 - Mapa real
+on:
+  pull_request:
+    paths:
+      - 'frontend/**'
+      - 'backend/src/**'
+      - '.github/workflows/frontend-mapa-real.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  mapa-real:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - name: Compilar Expo Web
+        working-directory: frontend
+        env:
+          EXPO_PUBLIC_API_URL: http://127.0.0.1:8000
+          CI: 'true'
+        run: |
+          npm ci
+          npx tsc --noEmit
+          npx expo export --platform web --output-dir dist
+      - name: Instalar backend e Chromium
+        run: |
+          python -m pip install -r backend/requirements.txt playwright==1.52.0
+          python -m playwright install --with-deps chromium
+      - name: Consultar serviços reais e conferir o mapa
+        env:
+          CITIZEN_MODO: desenvolvimento
+          CITIZEN_DB: /tmp/citizen-mapa-real.sqlite
+          ORS_API_KEY: ''
+        run: |
+          mkdir -p evidencias-frontend-real
+          python -m uvicorn backend.src.api:app --host 127.0.0.1 --port 8000 > evidencias-frontend-real/backend.log 2>&1 &
+          BACKEND_PID=$!
+          python -m http.server 4173 --bind 127.0.0.1 --directory frontend/dist > evidencias-frontend-real/web.log 2>&1 &
+          WEB_PID=$!
+          trap 'kill "$BACKEND_PID" "$WEB_PID" || true' EXIT
+          for i in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:8000/health >/dev/null && curl -fsS http://127.0.0.1:4173/ >/dev/null; then break; fi
+            sleep 1
+          done
+          curl -fsS http://127.0.0.1:8000/health
+          status=0
+          python frontend/tests/e2e_mapa_real.py || status=1
+          python frontend/tests/e2e_h12.py || status=1
+          exit "$status"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: evidencias-frontend-mapa-real
+          path: evidencias-frontend-real/
+          if-no-files-found: warn
+          retention-days: 30

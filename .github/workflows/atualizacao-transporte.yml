@@ -1,0 +1,32 @@
+name: Atualização oficial de transporte
+on:
+  pull_request:
+    paths:
+      - 'backend/src/transporte/atualizacao.py'
+      - '.github/workflows/atualizacao-transporte.yml'
+  workflow_dispatch:
+  schedule:
+    - cron: '23 7 * * *'
+permissions:
+  contents: read
+concurrency:
+  group: atualizacao-transporte
+  cancel-in-progress: false
+jobs:
+  fontes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - run: python -m pip install -r backend/requirements.txt
+      - name: Coletar e validar fontes oficiais
+        run: python -m backend.src.transporte.atualizacao
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: evidencias-atualizacao-transporte
+          path: evidencias-atualizacao/
+          retention-days: 30

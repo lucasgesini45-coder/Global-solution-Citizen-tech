@@ -6,7 +6,8 @@ import csv
 import hashlib
 import io
 import math
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
+from zoneinfo import ZoneInfo
 from pathlib import Path
 import sqlite3
 import sys
@@ -49,6 +50,7 @@ def importar_gtfs(
     origem_dados: str = "real",
     caminho_banco: str | Path | None = None,
     hoje: datetime | None = None,
+    proteger_atualizacao: bool = False,
 ) -> dict:
     inicio_tempo = datetime.now()
     if sistema not in ("sptrans", "metroferroviario", "emtu"):
@@ -316,6 +318,7 @@ def importar_gtfs(
 
         # 8. frequencies.txt (GT-04)
         viagens_finais = []
+        frequencias = {}
         if "frequencies.txt" in arquivos_no_zip:
             with z.open("frequencies.txt") as f:
                 reader = csv.DictReader(io.TextIOWrapper(f, encoding="utf-8-sig"))
@@ -328,8 +331,20 @@ def importar_gtfs(
                     end_s = parse_hhmmss_para_segundos(row["end_time"])
                     headway = int(row["headway_secs"])
                     
+                    if headway <= 0 or end_s <= start_s:
+                        con.close()
+                        raise ValueError(f"Frequência inválida na viagem {tid}")
+                    intervalos = frequencias.setdefault(tid, [])
+                    if any(start_s < fim and end_s > ini for ini, fim, _ in intervalos):
+                        con.close()
+                        raise ValueError(f"Intervalos de frequência sobrepostos: {tid}")
+                    seq_freq = sum(n for _, _, n in intervalos)
+                    quantidade = (end_s-start_s+headway-1)//headway
+                    if quantidade > 10000 or seq_freq+quantidade > 10000:
+                        con.close()
+                        raise ValueError(f"Expansão de frequência excessiva: {tid}")
+                    intervalos.append((start_s,end_s,quantidade))
                     t = start_s
-                    seq_freq = 0
                     while t < end_s:
                         viagens_finais.append({
                             "id": f"{tid}_freq_{seq_freq}",
@@ -343,8 +358,8 @@ def importar_gtfs(
                         })
                         t += headway
                         seq_freq += 1
-        else:
-            for tid, v in viagens_processadas.items():
+        for tid, v in viagens_processadas.items():
+            if tid not in frequencias:
                 viagens_finais.append({
                     "id": tid,
                     "linha_id": v["linha_id"],
@@ -419,9 +434,26 @@ def importar_gtfs(
     n_padroes_final = len(padroes_lista)
     n_viagens_final = len(viagens_db)
 
-    # Salva com ativo = 0
+    # Salva com ativo = 0. A atualização protegida não publica feeds vazios,
+    # vencidos ou com queda brusca de inventário.
+    if proteger_atualizacao:
+        dia = (hoje or datetime.now(ZoneInfo("America/Sao_Paulo"))).date()
+        try:
+            vigente = date.fromisoformat(validade_inicio or "") <= dia <= date.fromisoformat(validade_fim or "")
+        except ValueError:
+            vigente = False
+        if origem_dados != "real" or not vigente or min(n_paradas_final,n_linhas_final,n_viagens_final) <= 0:
+            con.close()
+            raise ValueError("Atualização rejeitada: feed não real, sem vigência ou vazio.")
     with con:
         con.execute("PRAGMA synchronous = NORMAL;")
+        if proteger_atualizacao:
+            con.execute("BEGIN IMMEDIATE")
+            anterior = con.execute("SELECT * FROM feeds WHERE sistema=? AND ativo=1",(sistema,)).fetchone()
+            if anterior and anterior["origem_dados"] == "real":
+                if (any(n < anterior[k]*0.8 for n,k in ((n_paradas_final,"n_paradas"),(n_linhas_final,"n_linhas"),(n_viagens_final,"n_viagens")))
+                        or (anterior["validade_fim"] and validade_fim < anterior["validade_fim"])):
+                    raise ValueError("Atualização rejeitada: regressão de inventário ou vigência.")
         cur = con.cursor()
         cur.execute(
             """
@@ -526,8 +558,7 @@ def importar_gtfs(
                 dados_viagens[i:i + LOTE_IMPORTACAO],
             )
 
-    # Troca atômica (GT-09): desativa anterior, ativa novo, e deleta anterior
-    with con:
+        # Publicação na MESMA transação das inserções.
         con.execute("UPDATE feeds SET ativo = 0 WHERE sistema = ? AND id <> ?", (sistema, novo_feed_id))
         con.execute("UPDATE feeds SET ativo = 1 WHERE id = ?", (novo_feed_id,))
         con.execute("DELETE FROM feeds WHERE sistema = ? AND id <> ?", (sistema, novo_feed_id))

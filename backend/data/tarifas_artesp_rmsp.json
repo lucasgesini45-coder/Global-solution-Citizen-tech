@@ -1,0 +1,168 @@
+{
+  "regiao": "RMSP",
+  "verificado_em": "2026-12-07",
+  "data_inicio_aplicacao": "2026-12-07",
+  "revisar_ate": "2026-12-31",
+  "fonte_catalogo": "https://www.artesp.sp.gov.br/artesp/setor-regulado/transporte-coletivo/transporte-metropolitano/tarifas",
+  "fonte_pagamento": "https://www.metro.sp.gov.br/sua-viagem/bilhetes-cartoes/",
+  "linhas": {
+    "125": {
+      "centavos": 640,
+      "empresa": "INTERVIAS",
+      "servico": "comum",
+      "fonte_url": "https://www.emtu.sp.gov.br/Sistemas/linha/resultado.htm?denominacao=embu&pag=buscadenominacao.htm",
+      "sem_secao_identificada": false
+    },
+    "128": {
+      "centavos": 640,
+      "empresa": "INTERVIAS",
+      "servico": "comum",
+      "fonte_url": "https://www.emtu.sp.gov.br/Sistemas/linha/resultado.htm?denominacao=embu&pag=buscadenominacao.htm",
+      "sem_secao_identificada": false
+    },
+    "190": {
+      "centavos": 695,
+      "empresa": "INTERVIAS",
+      "servico": "comum",
+      "fonte_url": "https://www.emtu.sp.gov.br/Sistemas/linha/resultado.htm?denominacao=embu&pag=buscadenominacao.htm",
+      "sem_secao_identificada": false
+    },
+    "226": {
+      "centavos": 630,
+      "empresa": "INTERVIAS",
+      "servico": "comum",
+      "fonte_url": "https://www.emtu.sp.gov.br/sistemas/linha/resultado_imp.htm?numlinha=52405",
+      "sem_secao_identificada": true
+    },
+    "245": {
+      "centavos": 640,
+      "empresa": "INTERVIAS",
+      "servico": "comum",
+      "fonte_url": "https://www.emtu.sp.gov.br/sistemas/linha/resultado_imp.htm?numlinha=52486",
+      "sem_secao_identificada": true
+    },
+    "280": {
+      "centavos": 1420,
+      "empresa": "ANHANGUERA",
+      "servico": "seletivo",
+      "fonte_url": "https://www.emtu.sp.gov.br/sistemas/linha/resultado_imp.htm?numlinha=54133",
+      "sem_secao_identificada": true
+    },
+    "322": {
+      "centavos": 770,
+      "empresa": "ANHANGUERA",
+      "servico": "comum",
+      "fonte_url": "https://www.emtu.sp.gov.br/sistemas/linha/resultado_imp.htm?numlinha=52364",
+      "sem_secao_identificada": true
+    },
+    "331": {
+      "centavos": 785,
+      "empresa": "ANHANGUERA",
+      "servico": "comum",
+      "fonte_url": "https://www.emtu.sp.gov.br/sistemas/linha/resultado_imp.htm?numlinha=52463",
+      "sem_secao_identificada": true
+    },
+    "378": {
+      "centavos": 1460,
+      "empresa": "ANHANGUERA",
+      "servico": "seletivo",
+      "fonte_url": "https://www.emtu.sp.gov.br/sistemas/linha/resultado_imp.htm?numlinha=52368",
+      "sem_secao_identificada": true
+    },
+    "386": {
+      "centavos": 950,
+      "empresa": "ANHANGUERA",
+      "servico": "comum",
+      "fonte_url": "https://www.emtu.sp.gov.br/sistemas/linha/resultado_imp.htm?numlinha=52369",
+      "sem_secao_identificada": false,
+      "secoes_centavos": [
+        665,
+        695
+      ]
+    },
+    "513": {
+      "centavos": 540,
+      "empresa": "INTERVIAS",
+      "servico": "comum",
+      "fonte_url": "https://www.emtu.sp.gov.br/sistemas/linha/resultado_imp.htm?numlinha=52408",
+      "sem_secao_identificada": true
+    },
+    "551": {
+      "centavos": 540,
+      "empresa": "INTERVIAS",
+      "servico": "comum",
+      "fonte_url": "https://www.emtu.sp.gov.br/Sistemas/linha/resultado.htm?denominacao=embu&pag=buscadenominacao.htm",
+      "sem_secao_identificada": false
+    },
+    "558": {
+      "centavos": 540,
+      "empresa": "INTERVIAS",
+      "servico": "comum",
+      "fonte_url": "https://www.emtu.sp.gov.br/Sistemas/linha/resultado.htm?denominacao=embu&pag=buscadenominacao.htm",
+      "sem_secao_identificada": false
+    },
+    "563": {
+      "centavos": 540,
+      "empresa": "INTERVIAS",
+      "servico": "comum",
+      "fonte_url": "https://www.emtu.sp.gov.br/sistemas/linha/resultado1.htm?numlinha=51492",
+      "sem_secao_identificada": true
+    },
+    "032": {
+      "centavos": 715,
+      "empresa": "INTERVIAS",
+      "servico": "comum",
+      "fonte_url": "https://www.emtu.sp.gov.br/sistemas/linha/resultado_imp.htm?numlinha=54043",
+      "sem_secao_identificada": true
+    },
+    "033": {
+      "centavos": 695,
+      "empresa": "INTERVIAS",
+      "servico": "comum",
+      "fonte_url": "https://www.emtu.sp.gov.br/Sistemas/linha/resultado.htm?denominacao=embu&pag=buscadenominacao.htm",
+      "sem_secao_identificada": false
+    },
+    "056": {
+      "centavos": 720,
+      "empresa": "INTERVIAS",
+      "servico": "comum",
+      "fonte_url": "https://www.emtu.sp.gov.br/sistemas/linha/resultado1.htm?numlinha=52390",
+      "sem_secao_identificada": true
+    },
+    "078": {
+      "centavos": 640,
+      "empresa": "INTERVIAS",
+      "servico": "comum",
+      "fonte_url": "https://www.emtu.sp.gov.br/Sistemas/linha/resultado.htm?denominacao=embu&pag=buscadenominacao.htm",
+      "sem_secao_identificada": false
+    },
+    "080": {
+      "centavos": 705,
+      "empresa": "ANHANGUERA",
+      "servico": "comum",
+      "fonte_url": "https://www.emtu.sp.gov.br/sistemas/linha/resultado_imp.htm?numlinha=52354",
+      "sem_secao_identificada": true
+    },
+    "090": {
+      "centavos": 640,
+      "empresa": "INTERVIAS",
+      "servico": "comum",
+      "fonte_url": "https://www.emtu.sp.gov.br/Sistemas/linha/resultado.htm?denominacao=embu&pag=buscadenominacao.htm",
+      "sem_secao_identificada": false
+    },
+    "125BI1": {
+      "centavos": 640,
+      "empresa": "INTERVIAS",
+      "servico": "comum",
+      "fonte_url": "https://www.emtu.sp.gov.br/Sistemas/linha/resultado.htm?denominacao=embu&pag=buscadenominacao.htm",
+      "sem_secao_identificada": false
+    },
+    "178BI1": {
+      "centavos": 640,
+      "empresa": "INTERVIAS",
+      "servico": "comum",
+      "fonte_url": "https://www.emtu.sp.gov.br/Sistemas/linha/resultado.htm?denominacao=embu&pag=buscadenominacao.htm",
+      "sem_secao_identificada": false
+    }
+  }
+}

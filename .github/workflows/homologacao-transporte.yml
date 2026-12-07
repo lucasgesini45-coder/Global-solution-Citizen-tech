@@ -1,0 +1,27 @@
+name: Homologação real Pessoa 2
+on:
+  pull_request:
+    paths:
+      - 'backend/tests/homologacao/consultar_viagens.py'
+      - '.github/workflows/homologacao-transporte.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  consultas:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - run: python -m pip install -r backend/requirements.txt
+      - name: Consultar 12 viagens reais
+        run: python -m backend.tests.homologacao.consultar_viagens
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: evidencias-homologacao-transporte
+          path: evidencias-homologacao/
+          retention-days: 30

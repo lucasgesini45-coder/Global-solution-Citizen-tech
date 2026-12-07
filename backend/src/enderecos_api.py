@@ -6,10 +6,11 @@ instância própria/provedor contratado. A rota a pé necessita ORS_API_KEY.
 from __future__ import annotations
 
 import json
+from datetime import datetime
 import math
 import os
 import time
-from functools import lru_cache
+from collections import OrderedDict
 from threading import Lock
 from urllib.error import HTTPError, URLError
 from urllib.parse import urlencode
@@ -24,6 +25,12 @@ ORS_URL = "https://api.openrouteservice.org/v2/directions/foot-walking/geojson"
 AGENTE = "CitizenMobilidadeFIAP/0.2 (prototipo-academico)"
 _lock = Lock()
 _ultima_busca = 0.0
+# Cache efêmero, limitado e com validade por consulta; nunca persistido em disco.
+CACHE_TTL_SEGUNDOS = 300
+CACHE_VAZIO_TTL_SEGUNDOS = 60
+CACHE_MAX_ENTRADAS = 128
+_cache_lock = Lock()
+_cache_enderecos: OrderedDict[str, tuple[float, list[dict]]] = OrderedDict()
 
 
 def _json_http(url: str, *, payload: dict | None = None, headers: dict | None = None, max_bytes: int = 400_000) -> dict:
@@ -39,7 +46,13 @@ def _json_http(url: str, *, payload: dict | None = None, headers: dict | None = 
     for indice in range(tentativas):
         try:
             with urlopen(req, timeout=12) as response:
-                return json.loads(response.read(max_bytes + 1).decode("utf-8"))
+                bruto = response.read(max_bytes + 1)
+                if len(bruto) > max_bytes:
+                    raise HTTPException(status_code=503, detail=f"O serviço {provedor} excedeu o limite de resposta.")
+                dados = json.loads(bruto.decode("utf-8"))
+                if not isinstance(dados, dict):
+                    raise ValueError("Resposta JSON não é um objeto")
+                return dados
         except HTTPError as exc:
             if exc.code == 429:
                 if indice + 1 < tentativas:
@@ -69,8 +82,35 @@ def _json_http(url: str, *, payload: dict | None = None, headers: dict | None = 
     raise HTTPException(status_code=503, detail="Busca de endereços indisponível.")
 
 
-@lru_cache(maxsize=128)
 def _buscar_cache(consulta: str) -> list[dict]:
+    agora = time.monotonic()
+    with _cache_lock:
+        # Remover expirados também de outras consultas; sem reutilizar dados vencidos.
+        for chave in [k for k, (expira, _) in _cache_enderecos.items() if expira <= agora]:
+            del _cache_enderecos[chave]
+        if consulta in _cache_enderecos:
+            _cache_enderecos.move_to_end(consulta)
+            return _cache_enderecos[consulta][1]
+    resultados = _consultar_photon(consulta)
+    ttl = CACHE_TTL_SEGUNDOS if resultados else CACHE_VAZIO_TTL_SEGUNDOS
+    with _cache_lock:
+        _cache_enderecos[consulta] = (time.monotonic() + ttl, resultados)
+        _cache_enderecos.move_to_end(consulta)
+        while len(_cache_enderecos) > CACHE_MAX_ENTRADAS:
+            _cache_enderecos.popitem(last=False)
+    return resultados
+
+
+def _limpar_cache():
+    with _cache_lock:
+        _cache_enderecos.clear()
+
+
+# Preserva a interface de limpeza utilizada pelos testes existentes.
+_buscar_cache.cache_clear = _limpar_cache
+
+
+def _consultar_photon(consulta: str) -> list[dict]:
     global _ultima_busca
     # Somente consultas nao encontradas no cache precisam aguardar o provedor.
     with _lock:
@@ -138,6 +178,10 @@ class RotaRealPedido(BaseModel):
     modal: str = "ape"
     evitar_escadas: bool = False
     priorizar_menos_caminhada: bool = False
+    pagamento: str | None = None
+    perfil_tarifario: str = "comum"
+    elegibilidade_declarada: bool = False
+    partida: datetime | None = None
 
 
 @router.post("/rotas/reais")
@@ -149,13 +193,36 @@ def rota_real(pedido: RotaRealPedido):
         resultado = consultar_transitous(
             pedido.origem, pedido.destino, pedido.modal,
             priorizar_menos_caminhada=pedido.priorizar_menos_caminhada,
+            **({"partida": pedido.partida} if pedido.partida is not None else {}),
         )
-        resultado["acessibilidade"] = {
+        from .rotas.tarifas_reais import calcular_tarifa_real
+        acessibilidade = {
             "status": "NAO_VERIFICADA",
             "solicitou_sem_degraus": pedido.evitar_escadas,
             "aviso": "A rota não possui comprovação atualizada de elevadores, rampas ou acesso sem degraus. Não é possível garantir acessibilidade.",
         }
-        return resultado
+        def precificar(rota):
+            tarifa = calcular_tarifa_real(rota.get("etapas", []), pedido.pagamento,
+                                          pedido.perfil_tarifario, pedido.elegibilidade_declarada)
+            return {**rota, "tarifa": tarifa, "tarifa_centavos": tarifa["total_centavos"],
+                    "acessibilidade": acessibilidade}
+        alternativas = [precificar(r) for r in resultado.get("alternativas", [])]
+        if not alternativas:
+            alternativas = [precificar({k: v for k, v in resultado.items() if k != "alternativas"})]
+        criterios = {"mais_rapido": "duracao_segundos", "menos_caminhada": "caminhada_m",
+                     "menos_baldeacoes": "baldeacoes", "mais_economico": "tarifa_centavos"}
+        for rota in alternativas:
+            rota["classificacoes"] = []
+        for rotulo, campo in criterios.items():
+            conhecidas = [r for r in alternativas if r.get(campo) is not None]
+            if campo == "tarifa_centavos":
+                conhecidas = [r for r in conhecidas if r["tarifa"]["status"] == "confirmada"]
+            if conhecidas:
+                minimo = min(r[campo] for r in conhecidas)
+                for rota in conhecidas:
+                    if rota[campo] == minimo:
+                        rota["classificacoes"].append(rotulo)
+        return {**alternativas[0], "alternativas": alternativas}
     except HTTPException as exc:
         # Compatibilidade: caso o provedor comunitário falhe, a rota a pé
         # pode usar a chave OpenRouteService configurada pelo desenvolvedor.

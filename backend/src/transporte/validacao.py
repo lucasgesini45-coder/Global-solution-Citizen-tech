@@ -38,4 +38,6 @@ def parse_hhmmss_para_segundos(texto: str) -> int:
     if len(partes) != 3:
         raise ValueError(f"Formato de horário inválido: '{texto}'")
     h, m, s = int(partes[0]), int(partes[1]), int(partes[2])
+    if h < 0 or not 0 <= m < 60 or not 0 <= s < 60:
+        raise ValueError(f"Horário GTFS inválido: '{texto}'")
     return h * 3600 + m * 60 + s
