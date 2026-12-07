@@ -360,10 +360,10 @@ export default function Home(){
          }}>
            <MapaPreview url={preview} pontos={pontos} trajeto={resultado?.trajeto} trechos={resultado?.trechos} height={mobile?390:alturaMapa} pickMode={selecionarNoMapa} onMapPick={marcarNoMapa}/>
          </View>
-         <View style={v.mapBottom}>
+         <View testID="aviso-mapa" style={v.mapBottom}>
            <Icone name="information-circle-outline" color="#63778c" size={17}/>
            <View style={{flex:1,minWidth:0}}>{resultado?.geometria_completa===false&&<Text style={{fontSize:12,color:"#825c24",marginBottom:5}}>Mapa parcial: há etapas sem traçado fornecido. Consulte as instruções e sinalização da estação; não há ligação desenhada artificialmente.</Text>}
-           {resultado?.lacunas_geometria?.filter(l=>l.transferencia_interna).map(l=><View key={l.etapa} style={{marginBottom:6}}><Text style={{fontSize:12,fontWeight:"700",color:"#244263"}}>Integração interna em {l.transferencia_interna!.estacao} · sem traçado interno</Text><Text style={{fontSize:11,color:"#526a82"}}>{l.transferencia_interna!.instrucao}</Text><Text selectable style={{fontSize:10,color:"#60768f"}}>{l.transferencia_interna!.fonte_url}</Text></View>)}
+           {resultado?.lacunas_geometria?.filter(l=>l.transferencia_interna).map(l=><View testID="aviso-transferencia-interna" key={l.etapa} style={{marginBottom:6}}><Text style={{fontSize:12,fontWeight:"700",color:"#244263"}}>Integração interna em {l.transferencia_interna!.estacao} · sem traçado interno</Text><Text style={{fontSize:11,color:"#526a82"}}>{l.transferencia_interna!.instrucao}</Text><Text selectable style={{fontSize:10,color:"#60768f"}}>{l.transferencia_interna!.fonte_url}</Text></View>)}
            <Text style={v.mapBottomText}>{resultado?"Trajeto calculado a partir dos dados de "+resultado.fonte+". Consulte as etapas e confira horários antes de sair.":"Selecione origem e destino e clique em Encontrar trajeto. O percurso só aparece quando o provedor retornar a geometria real."}</Text></View>
          </View>
        </View>
@@ -390,7 +390,7 @@ export default function Home(){
             <Text style={v.routeSequenceText}>Fonte: {resultado.fonte}</Text>
             <Text style={v.routeDisclaimer}>Horários de Brasília · {alternativas.length?`Alternativa selecionada ${alternativaSelecionada+1}`:"trajeto selecionado"}</Text>
             {resultado.tarifa?.referencias_artesp?.map((ref,i)=><View key={i} style={{marginTop:8,padding:8,backgroundColor:"#EDF5FC",borderRadius:8}}><Text style={{fontSize:12,color:"#234C77",fontWeight:"600"}}>ARTESP {ref.linha} · Tarifa integral R$ {(ref.centavos/100).toFixed(2).replace(".",",")}</Text><Text style={{fontSize:11,color:"#526a82"}}>{ref.empresa} · Referência individual, não representa o total da viagem.{ref.secoes_centavos?.length?" Há tarifas por seção.":""}</Text><Text selectable style={{fontSize:10,color:"#526a82"}}>{ref.fonte_url}</Text></View>)}
-            {resultado.tarifa?.referencias_integracao?.map((ref,i)=><View key={i} style={{marginTop:8,padding:8,backgroundColor:"#EDF5FC",borderRadius:8}}><Text style={{fontSize:12,color:"#234C77",fontWeight:"600"}}>{resultado.tarifa?.status==="confirmada"?"Integração":"Valor de referência"} · R$ {(ref.centavos/100).toFixed(2).replace(".",",")}</Text><Text style={{fontSize:11,color:"#526a82"}}>{ref.condicao}</Text>{ref.componentes?.map((c,j)=><Text key={j} style={{fontSize:11,color:"#526a82"}}>{c.descricao}: R$ {(c.centavos/100).toFixed(2).replace(".",",")}</Text>)}<Text selectable style={{fontSize:10,color:"#526a82"}}>{ref.fonte_url}</Text>{ref.fontes_adicionais?.map((f,j)=><Text key={j} selectable style={{fontSize:10,color:"#526a82"}}>{f}</Text>)}</View>)}
+            {resultado.tarifa?.referencias_integracao?.map((ref,i)=><View testID="referencia-integracao" key={i} style={{marginTop:8,padding:8,backgroundColor:"#EDF5FC",borderRadius:8}}><Text style={{fontSize:12,color:"#234C77",fontWeight:"600"}}>{resultado.tarifa?.status==="confirmada"?"Integração":"Valor de referência"} · R$ {(ref.centavos/100).toFixed(2).replace(".",",")}</Text><Text style={{fontSize:11,color:"#526a82"}}>{ref.condicao}</Text>{ref.componentes?.map((c,j)=><Text key={j} style={{fontSize:11,color:"#526a82"}}>{c.descricao}: R$ {(c.centavos/100).toFixed(2).replace(".",",")}</Text>)}<Text selectable style={{fontSize:10,color:"#526a82"}}>{ref.fonte_url}</Text>{ref.fontes_adicionais?.map((f,j)=><Text key={j} selectable style={{fontSize:10,color:"#526a82"}}>{f}</Text>)}</View>)}
             {!!resultado.tarifa?.motivo&&<Text style={v.routeDisclaimer}>{resultado.tarifa.motivo}{resultado.tarifa.fonte?" · Fonte: "+resultado.tarifa.fonte:""}</Text>}
             <Text style={v.routeDisclaimer}>Partida: {horarioBR(resultado.partida)} · Chegada: {horarioBR(resultado.chegada)}</Text>
             <Text style={v.routeDisclaimer}>Espera entre etapas: {resultado.espera_segundos==null?"não informada":Math.round(resultado.espera_segundos/60)+" min"} · Caminhada: {resultado.caminhada_segundos==null?"duração não informada":Math.round(resultado.caminhada_segundos/60)+" min"}</Text>
@@ -405,7 +405,7 @@ export default function Home(){
               const rail=!walk&&!bus;
               const cor=walk?"#5F6D7E":bus?"#0071e3":t.cor_linha||"#7155c8";
               const nome=walk?"A pé":bus?"Ônibus":t.modal==="SUBWAY"||t.modal==="METRO"?"Metrô":"Trem";
-              return <View key={i} style={{marginTop:12,paddingLeft:12,borderLeftWidth:5,borderLeftColor:cor,paddingVertical:5}}>
+              return <View testID={t.transferencia_interna?"etapa-transferencia-interna":undefined} key={i} style={{marginTop:12,paddingLeft:12,borderLeftWidth:5,borderLeftColor:cor,paddingVertical:5}}>
                 <View style={{flexDirection:"row",alignItems:"center",gap:7,flexWrap:"wrap"}}>
                   <View style={{backgroundColor:cor,borderRadius:6,paddingVertical:4,paddingHorizontal:7}}>
                     <Text style={{color:"#fff",fontWeight:"700",fontSize:11}}>{nome}</Text>

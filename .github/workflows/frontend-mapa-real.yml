@@ -50,7 +50,10 @@ jobs:
             sleep 1
           done
           curl -fsS http://127.0.0.1:8000/health
-          python frontend/tests/e2e_mapa_real.py
+          status=0
+          python frontend/tests/e2e_mapa_real.py || status=1
+          python frontend/tests/e2e_h12.py || status=1
+          exit "$status"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
