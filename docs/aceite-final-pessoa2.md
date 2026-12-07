@@ -78,3 +78,6 @@ Todos os 5 workflows aprovados. 276 testes, 1 aviso, 2 subtestes, cobertura 1212
 
 ## Cobertura regional
 [Auditoria regional GTFS](auditoria-regional-gtfs-pessoa2.md): 485 linhas ARTESP no recorte por extremos, 463 tarifas candidatas não auditadas; importação isolada em CI pendente. Não representa cobertura integral nem publicação.
+
+## Qualidade do GTFS regional — pré-validação
+ARTESP: 485 linhas candidatas, 459 com horários, 26 sem serviço importável no arquivo (1.551 viagens sem stop_times). Pré-validação dos originais, correção do recorte e da leitura de metadados; importação SQLite real ainda não comprovada. Veja [auditoria regional](auditoria-regional-gtfs-pessoa2.md).

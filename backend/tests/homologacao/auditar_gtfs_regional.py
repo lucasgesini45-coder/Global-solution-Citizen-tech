@@ -72,6 +72,17 @@ def recortar(dados,destino,sistema):
             raise ValueError("Tabelas não tratadas no recorte: "+str(sorted(nomes-ARQUIVOS_SUPORTADOS)))
         rotas={r["route_id"]:r for r in linhas(z,"routes.txt") if seleciona(r,sistema)}
         viagens={r["trip_id"]:r for r in linhas(z,"trips.txt") if r["route_id"] in rotas}
+        rotas_candidatas=set(rotas)
+        total_viagens_candidatas=len(viagens)
+        contagem_paradas=Counter(r["trip_id"] for r in linhas(z,"stop_times.txt") if r["trip_id"] in viagens)
+        sem_horario={tid for tid in viagens if contagem_paradas[tid]==0}
+        uma_parada={tid for tid in viagens if contagem_paradas[tid]==1}
+        descartadas=sem_horario|uma_parada
+        perdas_por_linha=Counter(viagens[tid]["route_id"] for tid in descartadas)
+        viagens={tid:r for tid,r in viagens.items() if tid not in descartadas}
+        rotas_com_viagem={r["route_id"] for r in viagens.values()}
+        rotas_sem_viagem=rotas_candidatas-rotas_com_viagem
+        rotas={rid:r for rid,r in rotas.items() if rid in rotas_com_viagem}
         servicos={r["service_id"] for r in viagens.values()}
         shapes={r.get("shape_id") for r in viagens.values()}-{None,""}
         agencies={r.get("agency_id") for r in rotas.values()}
@@ -98,7 +109,11 @@ def recortar(dados,destino,sistema):
         if cont.get("stops.txt")!=len(paradas) or not all(cont.get(n,0)>0 for n in ("routes.txt","trips.txt","stops.txt","stop_times.txt")):
             raise ValueError("Recorte incompleto ou referências de parada inválidas")
         return {"inventario":cont,"frequencias_exact_times":dict(nfreq),"sha256_recorte":hashlib.sha256(Path(destino).read_bytes()).hexdigest(),
-                "rotas":list(rotas),"excluidas":len(list(linhas(z,"routes.txt")))-len(rotas),"fares_v2":sorted(nomes&FARES_V2),
+                "rotas":sorted(rotas),"excluidas":len(list(linhas(z,"routes.txt")))-len(rotas),"fares_v2":sorted(nomes&FARES_V2),
+                "qualidade_fonte":{"linhas_candidatas":len(rotas_candidatas),"viagens_candidatas":total_viagens_candidatas,
+                    "viagens_sem_stop_times":len(sem_horario),"viagens_com_uma_parada":len(uma_parada),
+                    "viagens_descartadas_por_linha":dict(sorted(perdas_por_linha.items())),
+                    "linhas_sem_viagem_importavel":sorted(rotas_sem_viagem),"linhas_importaveis":len(rotas)},
                 "criterio":"extremos declarados na RMSP" if sistema=="emtu" else "modal GTFS e exclusão L7 no ferroviário"}
 
 def comparar_tarifas(dados,catalogo,integracoes):
@@ -127,12 +142,25 @@ def comparar_tarifas(dados,catalogo,integracoes):
                 "integracoes_no_recorte":len(set(integracoes)&set(rotas)),
                 "aviso":"Valores GTFS são referências candidatas, não totais de viagem, seções ou benefícios confirmados."}
 
+def ler_fontes(pasta):
+    resumo=json.loads((pasta/"resumo.json").read_text(encoding="utf-8"))["fontes"]
+    fontes={}
+    for n,hash_esperado in HASHES.items():
+        meta=json.loads((pasta/(n+".json")).read_text(encoding="utf-8"))
+        if resumo[n]["status"]!="coletado" or meta.get("status")!="coletado" or meta.get("sha256")!=hash_esperado or resumo[n].get("sha256")!=hash_esperado:
+            raise ValueError("Metadados de aquisição inconsistentes: "+n)
+        url=meta.get("url")
+        if not isinstance(url,str) or not url.startswith("https://"):
+            raise ValueError("URL de origem ausente ou inválida: "+n)
+        fontes[n]=meta
+    return fontes
+
 def executar(pasta,saida):
     from backend.src.transporte.importar_gtfs import importar_gtfs
     from backend.src.transporte.cobertura import consultar_cobertura
     from backend.src.rotas.tarifas_artesp import catalogo
     from backend.src.rotas.integracoes_artesp import catalogo_integracoes
-    fontes=json.loads((pasta/"resumo.json").read_text())["fontes"]
+    fontes=ler_fontes(pasta)
     dados={n:(pasta/(n+".zip")).read_bytes() for n in HASHES}
     for n,v in dados.items():
         if hashlib.sha256(v).hexdigest()!=HASHES[n]:
@@ -156,15 +184,19 @@ def executar(pasta,saida):
                     repeticao=importar_gtfs(sistema,arquivo,fontes[fonte]["url"],origem_dados="real",caminho_banco=banco,proteger_atualizacao=True)
                 assert repeticao["status"]=="ja_importado",repeticao
                 item["idempotencia"]=repeticao["status"]
+                assert item["resultado"]["n_linhas"]==item["recorte"]["qualidade_fonte"]["linhas_importaveis"]
                 item["status"]="sucesso"
+                item["cobertura_recorte"]="parcial" if item["recorte"]["qualidade_fonte"]["linhas_sem_viagem_importavel"] or item["recorte"]["qualidade_fonte"]["viagens_descartadas_por_linha"] else "sem_perdas_identificadas"
             except Exception as e:
                 item.update(status="falha",erro=f"{type(e).__name__}: {e}")
             rel["importacoes"][sistema]=item
         rel["cobertura"]=[consultar_cobertura(banco,dia=d,hoje=DATA) for d in (DATA,date(2026,12,12))]
+        rel["cobertura_geografica_integral_confirmada"]=False
+        rel["aviso_cobertura"]="Diagnóstico SQLite disponível significa que há serviço programado importado, não que todas as linhas da região estejam cobertas. Ver qualidade_fonte por sistema."
         rel["aviso_frequencia"]="Expansão de frequencies sem exact_times=1 no importador legado é aproximação, não horário fixo. Banco descartado; não publicar estes dados como grade exata."
     saida.parent.mkdir(parents=True,exist_ok=True)
     saida.write_text(json.dumps(rel,ensure_ascii=False,indent=2),encoding="utf-8")
-    print(json.dumps({"tarifas":rel["tarifas_artesp"]["contagens"],"importacoes":{k:{x:v for x,v in i.items() if x!="recorte"} for k,i in rel["importacoes"].items()}},ensure_ascii=False,indent=2),flush=True)
+    print(json.dumps({"tarifas":rel["tarifas_artesp"]["contagens"],"importacoes":{k:{x:v for x,v in i.items() if x!="recorte"} | {"qualidade_fonte":i.get("recorte",{}).get("qualidade_fonte")} for k,i in rel["importacoes"].items()}},ensure_ascii=False,indent=2),flush=True)
     return all(i["status"]=="sucesso" for i in rel["importacoes"].values())
 
 if __name__=="__main__":
