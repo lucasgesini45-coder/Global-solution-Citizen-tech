@@ -316,32 +316,46 @@ def consultar_transitous(origem, destino, modal: str, priorizar_menos_caminhada:
         limite = 400 if priorizar_menos_caminhada else 1200
         penalidade = max(0, (caminhada - limite) / (35 if priorizar_menos_caminhada else 100)) if caminhada is not None else 0
         return (caminhada is None, tempo + penalidade)
-    v, trechos = min(opcoes, key=pontuacao)
-    caminhada_m = caminhar_metros(v)
-    caminhada_longa = caminhada_m is not None and caminhada_m > 1500
-    etapas, validacao = _etapas(v)
-    faltam_trechos = len(trechos) < len(v.get("legs", []))
-    # Não unir geometrias separadas por etapas sem traçado.
-    trajeto = [pt for t in trechos for pt in t["trajeto"]] if not faltam_trechos else []
-    # A distância só é exibida quando a API informa seus valores.
-    distancias = [float(leg["distance"]) for leg in v.get("legs", []) if _numero(leg.get("distance")) is not None]
-    distancia = round(sum(distancias)) if len(distancias) == len(v.get("legs", [])) else None
-    return {
-        "tipo": "rota_real", "fonte": "Transitous / MOTIS (dados GTFS e OpenStreetMap)",
-        "modal": modal, "tempo_min": round(float(v.get("duration", 0)) / 60),
-        "distancia_m": distancia, "tarifa_centavos": None,
-        "seguranca": {"status": "nao_verificada", "exposicao": None},
-        "trajeto": trajeto, "trechos": trechos,
-        "etapas": etapas, "validacao_horarios": validacao,
-        "geometria_completa": not faltam_trechos,
-        "busca_ampliada": busca_ampliada,
-        "caminhada_m": caminhada_m,
-        "caminhada_longa": caminhada_longa,
-        "priorizou_menos_caminhada": priorizar_menos_caminhada,
-        "aviso": ("Rota informada pelo Transitous. Horários podem mudar e não há "
-                  "validação de tarifa, acessibilidade ou segurança. "
-                  + (f"Atenção: esta rota exige cerca de {caminhada_m} metros a pé. Avalie outra opção de transporte. " if caminhada_longa else "")
-                  + ("Busca ampliada para pontos próximos (até 1 km). " if busca_ampliada else "")
-                  + ("Parte do acesso a pé não tem traçado disponível; verifique como chegar à estação ou parada. " if faltam_trechos else "")
-                  + "Dados de transporte: https://transitous.org/sources/"),
-    }
+    def montar(v, trechos):
+        caminhada_m = caminhar_metros(v)
+        caminhada_longa = caminhada_m is not None and caminhada_m > 1500
+        etapas, validacao = _etapas(v)
+        faltam_trechos = len(trechos) < len(v.get("legs", []))
+        # Não unir geometrias separadas por etapas sem traçado.
+        trajeto = [pt for t in trechos for pt in t["trajeto"]] if not faltam_trechos else []
+        # A distância só é exibida quando a API informa seus valores.
+        distancias = [float(leg["distance"]) for leg in v.get("legs", []) if _numero(leg.get("distance")) is not None]
+        distancia = round(sum(distancias)) if len(distancias) == len(v.get("legs", [])) else None
+        return {
+            "tipo": "rota_real", "fonte": "Transitous / MOTIS (dados GTFS e OpenStreetMap)",
+            "modal": modal, "tempo_min": round(float(v.get("duration", 0)) / 60),
+            "distancia_m": distancia, "tarifa_centavos": None,
+            "duracao_segundos": v["duration"],
+            "baldeacoes": max(0, sum(t["modal"] in MODOS_ONIBUS | MODOS_FERROVIARIOS for t in etapas) - 1) if all(t["modal"] in MODOS_ONIBUS | MODOS_FERROVIARIOS | MODOS_A_PE for t in etapas) else None,
+            "seguranca": {"status": "nao_verificada", "exposicao": None},
+            "trajeto": trajeto, "trechos": trechos,
+            "etapas": etapas, "validacao_horarios": validacao,
+            "geometria_completa": not faltam_trechos,
+            "busca_ampliada": busca_ampliada,
+            "caminhada_m": caminhada_m,
+            "caminhada_longa": caminhada_longa,
+            "priorizou_menos_caminhada": priorizar_menos_caminhada,
+            "aviso": ("Rota informada pelo Transitous. Horários podem mudar e não há "
+                      "validação independente de acessibilidade ou segurança. "
+                      + (f"Atenção: esta rota exige cerca de {caminhada_m} metros a pé. Avalie outra opção de transporte. " if caminhada_longa else "")
+                      + ("Busca ampliada para pontos próximos (até 1 km). " if busca_ampliada else "")
+                      + ("Parte do acesso a pé não tem traçado disponível; verifique como chegar à estação ou parada. " if faltam_trechos else "")
+                      + "Dados de transporte: https://transitous.org/sources/"),
+        }
+
+    alternativas = []
+    vistos = set()
+    for v, trechos in sorted(opcoes, key=pontuacao):
+        rota = montar(v, trechos)
+        # Só eliminar duplicatas com etapas, horários, geometria e métricas iguais.
+        import json
+        chave = json.dumps(rota, sort_keys=True, ensure_ascii=False)
+        if chave not in vistos:
+            vistos.add(chave)
+            alternativas.append(rota)
+    return {**alternativas[0], "alternativas": alternativas}

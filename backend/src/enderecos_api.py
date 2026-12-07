@@ -154,16 +154,33 @@ def rota_real(pedido: RotaRealPedido):
             priorizar_menos_caminhada=pedido.priorizar_menos_caminhada,
         )
         from .rotas.tarifas_reais import calcular_tarifa_real
-        tarifa = calcular_tarifa_real(resultado.get("etapas", []), pedido.pagamento,
-                                      pedido.perfil_tarifario, pedido.elegibilidade_declarada)
-        resultado["tarifa"] = tarifa
-        resultado["tarifa_centavos"] = tarifa["total_centavos"]
-        resultado["acessibilidade"] = {
+        acessibilidade = {
             "status": "NAO_VERIFICADA",
             "solicitou_sem_degraus": pedido.evitar_escadas,
             "aviso": "A rota não possui comprovação atualizada de elevadores, rampas ou acesso sem degraus. Não é possível garantir acessibilidade.",
         }
-        return resultado
+        def precificar(rota):
+            tarifa = calcular_tarifa_real(rota.get("etapas", []), pedido.pagamento,
+                                          pedido.perfil_tarifario, pedido.elegibilidade_declarada)
+            return {**rota, "tarifa": tarifa, "tarifa_centavos": tarifa["total_centavos"],
+                    "acessibilidade": acessibilidade}
+        alternativas = [precificar(r) for r in resultado.get("alternativas", [])]
+        if not alternativas:
+            alternativas = [precificar({k: v for k, v in resultado.items() if k != "alternativas"})]
+        criterios = {"mais_rapido": "duracao_segundos", "menos_caminhada": "caminhada_m",
+                     "menos_baldeacoes": "baldeacoes", "mais_economico": "tarifa_centavos"}
+        for rota in alternativas:
+            rota["classificacoes"] = []
+        for rotulo, campo in criterios.items():
+            conhecidas = [r for r in alternativas if r.get(campo) is not None]
+            if campo == "tarifa_centavos":
+                conhecidas = [r for r in conhecidas if r["tarifa"]["status"] == "confirmada"]
+            if conhecidas:
+                minimo = min(r[campo] for r in conhecidas)
+                for rota in conhecidas:
+                    if rota[campo] == minimo:
+                        rota["classificacoes"].append(rotulo)
+        return {**alternativas[0], "alternativas": alternativas}
     except HTTPException as exc:
         # Compatibilidade: caso o provedor comunitário falhe, a rota a pé
         # pode usar a chave OpenRouteService configurada pelo desenvolvedor.

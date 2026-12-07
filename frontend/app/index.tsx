@@ -21,7 +21,8 @@ type Icon = React.ComponentProps<typeof Ionicons>["name"];
 type Modal = "todos"|"ferroviario"|"onibus"|"ape";
 type Endereco = {nome:string;lat:number;lon:number;fonte:string};
 type Trecho = {modal:string;linha?:string|null;cor_linha?:string|null;paradas?:{nome:string;lat:number;lon:number}[];destino_linha?:string|null;de:string;para:string;tempo_min:number;trajeto:number[][]};
-type Resultado = {tipo:string;fonte:string;tempo_min:number;distancia_m:number|null;tarifa_centavos:number|null;seguranca:{status:string};trajeto:number[][];trechos?:Trecho[];aviso:string;modal?:string;caminhada_m?:number|null;caminhada_longa?:boolean;acessibilidade?:{status:string;aviso:string;solicitou_sem_degraus?:boolean}};
+type Etapa = Omit<Trecho,"tempo_min"|"de"|"para"> & {tempo_min:number|null;de:string|null;para:string|null;operador?:string|null;embarque?:string|null;desembarque?:string|null;horario_tipo?:string;geometria_disponivel?:boolean};
+type Resultado = {tipo:string;fonte:string;tempo_min:number;distancia_m:number|null;tarifa_centavos:number|null;seguranca:{status:string};trajeto:number[][];trechos?:Trecho[];etapas?:Etapa[];alternativas?:Resultado[];baldeacoes?:number|null;classificacoes?:string[];tarifa?:{status:string;motivo?:string|null;fonte?:string|null;verificado_em?:string|null};aviso:string;modal?:string;caminhada_m?:number|null;caminhada_longa?:boolean;acessibilidade?:{status:string;aviso:string;solicitou_sem_degraus?:boolean}};
 type Consulta = {resposta:string;origem_resposta:string;fontes:{referencia:string;data_verificacao:string}[];sugestoes:string[];aviso:string|null;rota:Resultado|null};
 type RotaDemo = {ordem:number;tempo_total_min:number;espera_min:number;caminhada_m:number;baldeacoes:number;saida:string;chegada:string;custo:{centavos:number|null;confirmado:boolean};seguranca:{status:string};acessibilidade:string;trechos:{tipo:string;modal:string|null;linha:string|null}[]};
 type RespostaDemo = {modo:string;origem_dados:string;cenario:string;partida_exemplo:string;aviso:string;resultado:{rotas:RotaDemo[];erro?:{mensagem:string}|null}};
@@ -111,6 +112,12 @@ export default function Home(){
  const [fotoBase,setFotoBase]=useState(false);
  const [evitarEscadas,setEvitarEscadas]=useState(false);
  const [menosCaminhada,setMenosCaminhada]=useState(false);
+ const [pagamento,setPagamento]=useState<"dinheiro"|"bilhete_unico"|null>(null);
+ const [perfil,setPerfil]=useState("comum");
+ const [elegivel,setElegivel]=useState(false);
+ const [filtro,setFiltro]=useState("mais_rapido");
+ const alternativas=resultado?.alternativas||[];
+ const ordenadas=[...alternativas].sort((a,b)=>Number(!(a.classificacoes||[]).includes(filtro))-Number(!(b.classificacoes||[]).includes(filtro)));
  const [mostrarLaboratorio,setMostrarLaboratorio]=useState(false);
  const [mostrarDetalhes,setMostrarDetalhes]=useState(false);
 
@@ -147,6 +154,7 @@ export default function Home(){
      const r=await fetch(API+"/rotas/reais",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({
        origem:{lat:origemGeo.lat,lon:origemGeo.lon},destino:{lat:destinoGeo.lat,lon:destinoGeo.lon},modal,
        evitar_escadas:evitarEscadas,priorizar_menos_caminhada:menosCaminhada,
+       pagamento,perfil_tarifario:perfil,elegibilidade_declarada:elegivel,
      })});
      const data=await r.json().catch(()=>({}));
      if(!r.ok)throw new Error(data.detail||"Serviço de rotas indisponível.");
@@ -275,6 +283,17 @@ export default function Home(){
              </Pressable>
              {evitarEscadas&&<Text style={{color:"#855f2f",fontSize:11,lineHeight:16}}>Ainda não há confirmação de rampas ou elevadores nesta rota. A preferência não garante acessibilidade.</Text>}
            </View>
+           {modal!=="ape"&&<View style={{marginTop:15,gap:8}}>
+             <Text style={{fontSize:12,fontWeight:"600",color:"#445b74"}}>Pagamento e perfil tarifário</Text>
+             <View style={{flexDirection:"row",flexWrap:"wrap",gap:6}}>
+               {([ [null,"Não informar"],["dinheiro","Dinheiro"],["bilhete_unico","Bilhete Único"] ] as const).map(([id,nome])=><Pressable key={nome} disabled={carregando} accessibilityRole="button" accessibilityState={{selected:pagamento===id}} onPress={()=>{setPagamento(id);setResultado(null);}} style={[v.modeItem,pagamento===id&&v.modeActive]}><Text style={v.modeText}>{nome}</Text></Pressable>)}
+             </View>
+             <View style={{flexDirection:"row",flexWrap:"wrap",gap:6}}>
+               {([["comum","Comum"],["estudante","Estudante"],["vale_transporte","Vale-transporte"]]).map(([id,nome])=><Pressable key={id} disabled={carregando} accessibilityRole="button" accessibilityState={{selected:perfil===id}} onPress={()=>{setPerfil(id);setElegivel(false);setResultado(null);}} style={[v.modeItem,perfil===id&&v.modeActive]}><Text style={v.modeText}>{nome}</Text></Pressable>)}
+             </View>
+             {perfil!=="comum"&&<Pressable disabled={carregando} accessibilityRole="checkbox" accessibilityState={{checked:elegivel}} onPress={()=>{setElegivel(x=>!x);setResultado(null);}}><Text style={{fontSize:12,color:"#445b74"}}>{elegivel?"☑":"☐"} Declaro possuir o benefício e créditos elegíveis.</Text></Pressable>}
+             <Text style={{fontSize:11,color:"#60768f"}}>O cálculo considera uma nova viagem sem integrações anteriores. Valores dependem das regras verificadas.</Text>
+           </View>}
            {!!erro&&<View style={v.warning}><Icone name="information-circle-outline" size={17} color="#94602c"/><Text style={v.warningText}>{erro}</Text></View>}
          </PainelRolavel>
          <View style={v.searchFooter}>
@@ -305,16 +324,28 @@ export default function Home(){
        <View style={[v.routesPanel,mobile&&v.routesPanelMobile]}>
          <View style={[v.panelHeader,v.resultsHeader]}><Text style={v.resultsTitle}>Trajetos sugeridos</Text><Icone name="options-outline" size={20} color="#667c92"/></View>
          <PainelRolavel mobile={mobile} id="citizen-routes-scroll">
-         <View style={v.departure}><Icone name="time-outline" size={15} color="#667c92"/><Text style={v.departureText}>Rota calculada</Text><Text style={v.departureCount}>{resultado?"1 itinerário":"Aguardando busca"}</Text></View>
+         <View style={v.departure}><Icone name="time-outline" size={15} color="#667c92"/><Text style={v.departureText}>Rota calculada</Text><Text style={v.departureCount}>{resultado?`${alternativas.length||1} itinerário(s)`:"Aguardando busca"}</Text></View>
+         {resultado&&alternativas.length>0&&<View style={{gap:8,marginBottom:12}}>
+           <View style={{flexDirection:"row",flexWrap:"wrap",gap:6}}>
+             {([["mais_rapido","Mais rápido"],["mais_economico","Menor tarifa confirmada"],["menos_caminhada","Menos caminhada"],["menos_baldeacoes","Menos baldeações"]]).map(([id,nome])=><Pressable key={id} accessibilityRole="button" accessibilityState={{selected:filtro===id}} onPress={()=>setFiltro(id)} style={[v.modeItem,filtro===id&&v.modeActive]}><Text style={v.modeText}>{nome}</Text></Pressable>)}
+           </View>
+           {ordenadas.map((rota,i)=><Pressable key={alternativas.indexOf(rota)} accessibilityRole="button" onPress={()=>setResultado({...rota,alternativas})} style={{borderWidth:1,borderColor:resultado.etapas===rota.etapas?"#0069d2":"#dbe4ee",borderRadius:10,padding:10}}>
+             <Text style={{fontWeight:"700",color:"#1d2633"}}>Alternativa {alternativas.indexOf(rota)+1} · {rota.tempo_min} min</Text>
+             <Text style={{fontSize:12,color:"#526a82"}}>{rota.tarifa_centavos==null?"Tarifa indisponível":("R$ "+(rota.tarifa_centavos/100).toFixed(2).replace(".",","))} · {rota.caminhada_m==null?"Caminhada não informada":rota.caminhada_m+" m a pé"} · {rota.baldeacoes==null?"Baldeações não informadas":rota.baldeacoes+" baldeação(ões)"}</Text>
+             {(rota.classificacoes||[]).includes(filtro)&&<Text style={{fontSize:11,color:"#0069d2"}}>Melhor neste critério entre opções com dados disponíveis</Text>}
+           </Pressable>)}
+           {!ordenadas.some(r=>(r.classificacoes||[]).includes(filtro))&&<Text style={{fontSize:11,color:"#825c24"}}>Não há dados confirmados para comparar este critério.</Text>}
+         </View>}
          {resultado?<View style={v.recommended}>
             <Text style={v.recommendedBadge}>{"TRAJETO DISPONÍVEL · "+(resultado.modal==="onibus"?"ÔNIBUS":resultado.modal==="ferroviario"?"METRÔ / TREM":resultado.modal==="todos"?"TRANSPORTE PÚBLICO":"A PÉ")}</Text>
             <View style={v.recommendedTop}><Text style={v.duration}>{resultado.tempo_min} min</Text><Text style={v.fare}>{resultado.tarifa_centavos===null?"Tarifa não informada":resultado.tarifa_centavos===0?"Gratuito":"R$ "+(resultado.tarifa_centavos/100).toFixed(2).replace(".",",")}</Text></View>
-            <Text style={v.routeSequenceText}>Fonte: Transitous / OpenStreetMap · Horários estimados</Text>
+            <Text style={v.routeSequenceText}>Fonte: {resultado.fonte}</Text>
+            {!!resultado.tarifa?.motivo&&<Text style={v.routeDisclaimer}>{resultado.tarifa.motivo}{resultado.tarifa.fonte?" · Fonte: "+resultado.tarifa.fonte:""}</Text>}
             <View style={v.itineraryHeader}>
               <Text style={v.itineraryHeading}>Etapas da viagem</Text>
-              <Text style={v.itineraryCount}>{(resultado.trechos||[]).length} etapas</Text>
+              <Text style={v.itineraryCount}>{(resultado.etapas||resultado.trechos||[]).length} etapas</Text>
             </View>
-            {(resultado.trechos||[]).map((t,i)=>{
+            {(resultado.etapas||resultado.trechos||[]).map((t:Etapa,i)=>{
               const walk=t.modal==="WALK";
               const bus=t.modal==="BUS";
               const rail=!walk&&!bus;
@@ -328,11 +359,14 @@ export default function Home(){
                   <Text style={{color:"#1d2633",fontWeight:"700",fontSize:13,flexShrink:1}}>
                     {walk?"Caminhar":t.linha|| (bus?"Linha de ônibus não informada":"Linha ferroviária não informada")}
                   </Text>
-                  <Text style={{color:"#60768f",fontSize:11}}>{t.tempo_min} min</Text>
+                  <Text style={{color:"#60768f",fontSize:11}}>{t.tempo_min==null?"Duração não informada":t.tempo_min+" min"}</Text>
                 </View>
                 <Text numberOfLines={mostrarDetalhes?undefined:3} style={{color:"#526a82",fontSize:12,marginTop:6,lineHeight:18}}>
                   {walk?"Caminhe de "+t.de+" até "+t.para:bus?"Pegue o ônibus em "+t.de+" e desça em "+t.para:"Embarque em "+t.de+" e desça em "+t.para}
                 </Text>
+                {!!t.operador&&<Text style={{fontSize:11,color:"#60768f"}}>Operador: {t.operador}</Text>}
+                <Text style={{fontSize:11,color:"#60768f"}}>Partida: {t.embarque||"não informada"} · Chegada: {t.desembarque||"não informada"} ({t.horario_tipo==="tempo_real"?"tempo real":t.horario_tipo==="programado"?"programado":"tipo de horário não informado"})</Text>
+                {t.geometria_disponivel===false&&<Text style={{fontSize:11,color:"#825c24"}}>Trecho sem geometria disponível.</Text>}
                 {!!t.destino_linha&&<Text numberOfLines={2} style={{color:"#60768f",fontSize:11,marginTop:4}}>Sentido {t.destino_linha}</Text>}
                 {rail&&t.paradas&&t.paradas.length>2&&mostrarDetalhes&&<Text style={{color:"#60768f",fontSize:11,marginTop:4}}>Estações: {t.paradas.map(p=>p.nome).join(" · ")}</Text>}
               </View>;
