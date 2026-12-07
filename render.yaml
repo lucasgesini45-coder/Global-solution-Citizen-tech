@@ -1,0 +1,9 @@
+services:
+  - type: web
+    name: citizen-tech-mobilidade
+    runtime: docker
+    plan: free
+    branch: main
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /health
+    autoDeployTrigger: commit
