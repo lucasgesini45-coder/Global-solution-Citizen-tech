@@ -44,3 +44,5 @@ jobs:
         run: |
           npm ci
           npx tsc --noEmit
+      - name: Exigir 85% em cada módulo crítico
+        run: python -m backend.tests.verificar_cobertura

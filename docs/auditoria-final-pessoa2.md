@@ -36,3 +36,8 @@ Evidências: [CI 47826267105](https://github.com/lucasgesini45-coder/Global-solu
 `python -m backend.tests.homologacao.consultar_viagens`
 `python -m backend.src.transporte.atualizacao`
 Frontend: `cd frontend && npm ci && npx tsc --noEmit`.
+
+## Medição de cobertura e desempenho — commit 506a6de
+[CI 47828585439](https://github.com/lucasgesini45-coder/Global-solution-Citizen-tech/actions/runs/47828585439): 248 testes aprovados, 1 aviso; TypeScript aprovado. Cobertura de linhas dos 8 módulos: 1032/1237 (83,43%). API 90%, integrações ARTESP 89%, tarifas ARTESP 88%, tarifas reais 90%, Transitous 89%, atualização 58%, cobertura GTFS 88%, importador 85%. Meta por módulo não atingida devido à atualização.
+[Homologação 47828585184](https://github.com/lucasgesini45-coder/Global-solution-Citizen-tech/actions/runs/47828585184): 12/12 respostas, p95 2,22s (amostra de 12, backend com provedor, sem geocodificação); menor 0,91s. Não equivale a teste de carga ou aprovação independente. [Atualização 47828585211](https://github.com/lucasgesini45-coder/Global-solution-Citizen-tech/actions/runs/47828585211): sucesso.
+Correções posteriores: testes de fluxo completo da coleta e publicação regional autorizada (I/O simulado), segurança de download e erros, duplicidade de tarifa em dinheiro rejeitada, verificação de 85% por módulo sem arredondamento na CI. Nova medição pendente de execução. Nenhum merge/deploy.

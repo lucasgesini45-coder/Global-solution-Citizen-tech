@@ -60,9 +60,9 @@ def recurso_artesp(payload):
             data = datetime.fromisoformat(d.replace("Z","+00:00")).date()
         except ValueError:
             continue
-        validar_url(r["url"])
         if data > datetime.now(SP).date():
             continue
+        validar_url(r["url"])
         recursos.append((data,r["id"],r["url"]))
     if not recursos:
         raise ValueError("Sem recurso ZIP oficial datado.")
@@ -139,7 +139,6 @@ def tarifas_sptrans(html):
         nome=normalizar(linha[0])
         v=re.fullmatch(r"R\$\s*(\d+),(\d{2})",linha[1])
         if not v: continue
-        if nome=="dinheiro  onibus": nome="dinheiro onibus"
         for perfil,rotulo in (("comum","comum"),("vale_transporte","vale-transporte"),("estudante","estudante")):
             for tipo,chave in (("onibus","onibus"),("trilhos","sistema metroferroviario")):
                 if nome==f"credito eletronico {rotulo} {chave}":
@@ -150,7 +149,10 @@ def tarifas_sptrans(html):
                 k=f"{perfil}_integrada"
                 if k in esperados: raise ValueError("Tarifa duplicada.")
                 esperados[k]=int(v.group(1))*100+int(v.group(2))
-        if nome=="dinheiro onibus": esperados["dinheiro"]=int(v.group(1))*100+int(v.group(2))
+        if nome=="dinheiro onibus":
+            if "dinheiro" in esperados:
+                raise ValueError("Tarifa duplicada.")
+            esperados["dinheiro"]=int(v.group(1))*100+int(v.group(2))
     if len(esperados)!=10 or not all(0<v<10000 for v in esperados.values()):
         raise ValueError("Tabela vigente incompleta ou inválida; não publicar.")
     return {"data_fonte":data.isoformat(),"valores":esperados,"fonte":SPTRANS,
@@ -206,9 +208,12 @@ def executar(pasta, aplicar_gtfs=False):
     print(json.dumps(rel,ensure_ascii=False,indent=2))
     return not any(v["status"]=="falha" for v in rel["fontes"].values())
 
-if __name__=="__main__":
+def main(argv=None):
     p=argparse.ArgumentParser()
     p.add_argument("--saida",default="evidencias-atualizacao")
     p.add_argument("--aplicar-gtfs",action="store_true")
-    args=p.parse_args()
-    raise SystemExit(0 if executar(args.saida,args.aplicar_gtfs) else 1)
+    args=p.parse_args(argv)
+    return 0 if executar(args.saida,args.aplicar_gtfs) else 1
+
+if __name__=="__main__":
+    raise SystemExit(main())
