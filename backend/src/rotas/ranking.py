@@ -31,6 +31,8 @@ def motivo_inviabilidade(rota: Rota, perfil: Perfil) -> str | None:
         return "orcamento_excedido"
     if rota.acessibilidade == ACESS_INCOMPATIVEL:
         return "acessibilidade_incompativel"
+    if perfil.acessibilidade and rota.acessibilidade != ACESS_COMPATIVEL:
+        return "acessibilidade_nao_confirmada"
     return None
 
 
@@ -82,6 +84,8 @@ def similares(a: Rota, b: Rota) -> bool:
 def selecionar(
     candidatas: list[Rota], perfil: Perfil
 ) -> tuple[list[Rota], list[str]]:
+    # Defesa adicional para chamadas diretas ao seletor.
+    candidatas = [r for r in candidatas if motivo_inviabilidade(r, perfil) is None]
     if not candidatas:
         return ([], [])
 

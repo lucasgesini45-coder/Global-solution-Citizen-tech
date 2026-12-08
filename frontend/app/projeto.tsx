@@ -1,5 +1,6 @@
 import React, { useEffect, useState, useRef } from "react";
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet,
+import Pressable from "../components/ControlePressionavel";
+import { ActivityIndicator, ScrollView, StyleSheet,
  Text as RNText, TextInput, View, Platform, useWindowDimensions } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import * as Location from "expo-location";
@@ -371,6 +372,8 @@ export default function Home(){
        setRegistrosHistorico(null);
      }
      setTemaChat(data.tema_contexto??null);
+     if(versao===versaoRota.current&&!requisicao.current&&data.origem_resposta==="acessibilidade_nao_confirmada"){invalidarRota();setErro(data.resposta);}
+
      if(versao===versaoRota.current&&!requisicao.current&&data.rota && Array.isArray(data.rota.trajeto) && Array.isArray(data.rota.trechos)){
        setAlternativaSelecionada(0);setTodasAlternativas(false);
        setResultado(data.rota);
@@ -448,11 +451,11 @@ export default function Home(){
                <Icone name={menosCaminhada?"checkbox":"square-outline"} size={20} color="#0069d2"/>
                <Text style={{color:"#425a73",fontSize:12}}>Priorizar menos caminhada</Text>
              </Pressable>
-             <Pressable onPress={()=>{setEvitarEscadas(x=>!x);invalidarRota();}} accessibilityRole="checkbox" accessibilityState={{checked:evitarEscadas}} style={{flexDirection:"row",alignItems:"center",gap:9,minHeight:35}}>
+             <Pressable onPress={()=>{setEvitarEscadas(x=>!x);invalidarRota();}} accessibilityLabel="Preciso de percurso sem escadas" accessibilityRole="checkbox" accessibilityState={{checked:evitarEscadas}} style={{flexDirection:"row",alignItems:"center",gap:9,minHeight:35}}>
                <Icone name={evitarEscadas?"checkbox":"square-outline"} size={20} color="#0069d2"/>
                <Text style={{color:"#425a73",fontSize:12}}>Preciso de percurso sem escadas</Text>
              </Pressable>
-             {evitarEscadas&&<Text style={{color:"#855f2f",fontSize:11,lineHeight:16}}>Ainda não há confirmação de rampas ou elevadores nesta rota. A preferência não garante acessibilidade.</Text>}
+             {evitarEscadas&&<Text style={{color:"#855f2f",fontSize:11,lineHeight:16}}>Não há dados verificados para confirmar um percurso sem escadas. Enquanto esta exigência estiver ativa, não será recomendado um trajeto sem comprovação.</Text>}
            </View>
            {modal!=="ape"&&<View style={{marginTop:15,gap:8}}>
              <Text style={{fontSize:12,fontWeight:"600",color:"#445b74"}}>Pagamento e perfil tarifário</Text>
@@ -465,7 +468,7 @@ export default function Home(){
              {perfil!=="comum"&&<Pressable disabled={carregando} accessibilityRole="checkbox" accessibilityState={{checked:elegivel}} onPress={()=>{setElegivel(x=>!x);invalidarRota();}}><Text style={{fontSize:12,color:"#445b74"}}>{elegivel?"☑":"☐"} Declaro possuir o benefício e créditos elegíveis.</Text></Pressable>}
              <Text style={{fontSize:11,color:"#60768f"}}>O cálculo considera uma nova viagem sem integrações anteriores. Valores dependem das regras verificadas.</Text>
            </View>}
-           {!!erro&&<View style={v.warning}><Icone name="information-circle-outline" size={17} color="#94602c"/><Text style={v.warningText}>{erro}</Text></View>}
+           {!!erro&&<View style={v.warning} accessibilityRole="alert" accessibilityLiveRegion="polite"><Icone name="information-circle-outline" size={17} color="#94602c"/><Text style={v.warningText}>{erro}</Text></View>}
          </PainelRolavel>
          <View style={v.searchFooter}>
            <Pressable onPress={planejar} disabled={carregando} style={v.searchButton} accessibilityRole="button">

@@ -179,6 +179,6 @@ def test_t_k11_acessibilidade_ordenacao():
     )
 
     escolhidas, _ = selecionar([r_rapida, r_lenta], perfil)
-    assert len(escolhidas) == 2
+    assert len(escolhidas) == 1
     assert escolhidas[0] is r_lenta
-    assert escolhidas[1] is r_rapida
+    assert motivo_inviabilidade(r_rapida, perfil) == "acessibilidade_nao_confirmada"

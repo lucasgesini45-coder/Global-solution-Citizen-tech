@@ -19,7 +19,7 @@ AVISO_PRIVACIDADE = ("Sem consentimento, o agente não guarda as perguntas. Com 
                      "Você pode excluir a sessão.")
 ORIGENS = {"base_verificada", "documento_oficial", "motor_rotas", "orientacao_do_app",
            "classificador_academico", "rota_indisponivel", "ambiguo", "fora_escopo",
-           "indisponivel", "sem_resposta_verificada"}
+           "indisponivel", "sem_resposta_verificada", "acessibilidade_nao_confirmada"}
 POSITIVOS = {"base_verificada", "documento_oficial", "motor_rotas", "orientacao_do_app", "classificador_academico"}
 CATEGORIAS = {"rota", "gratuidade", "gratuidade_pcd", "cartoes", "cartao_comum",
               "acessibilidade", "tarifas", "direitos", "servicos", "integracao", "privacidade"}

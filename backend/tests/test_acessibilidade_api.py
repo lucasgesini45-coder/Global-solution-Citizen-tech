@@ -25,7 +25,7 @@ class AcessibilidadeApiTeste(unittest.TestCase):
         self.assertEqual(r.status_code, 200)
         self.assertEqual(r.json()["status"], "INCOMPATIVEL")
 
-    def test_rota_real_expoe_preferencia_sem_garantia(self):
+    def test_rota_real_preserva_menos_caminhada_sem_exigencia_de_degraus(self):
         from unittest.mock import patch
         from backend.src.enderecos_api import rota_real, Coordenadas, RotaRealPedido
         fake = {"tipo": "rota_real", "trechos": [], "aviso": "Teste"}
@@ -34,10 +34,10 @@ class AcessibilidadeApiTeste(unittest.TestCase):
                 origem=Coordenadas(lat=-23.55, lon=-46.63),
                 destino=Coordenadas(lat=-23.56, lon=-46.64),
                 modal="ferroviario",
-                evitar_escadas=True,
+                evitar_escadas=False,
                 priorizar_menos_caminhada=True,
             )
             result = rota_real(pedido)
         self.assertEqual(result["acessibilidade"]["status"], "NAO_VERIFICADA")
-        self.assertTrue(result["acessibilidade"]["solicitou_sem_degraus"])
+        self.assertFalse(result["acessibilidade"]["solicitou_sem_degraus"])
         self.assertTrue(transit.call_args.kwargs["priorizar_menos_caminhada"])

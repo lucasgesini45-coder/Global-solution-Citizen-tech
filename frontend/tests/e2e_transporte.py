@@ -47,7 +47,11 @@ def executar(browser, nome, viewport):
         if "/enderecos/sugestoes" in req.url:
             ponto=ORIGEM if "Embu" in req.url else DESTINO
             r.fulfill(json={"resultados":[ponto]},headers=headers);return
+        if "/agente/historico/status" in req.url:
+            r.fulfill(json={"disponivel":False,"retencao_dias":30},headers=headers);return
         pedidos.append(req.post_data_json)
+        if pedidos[-1] and pedidos[-1].get("evitar_escadas"):
+            r.fulfill(status=409,json={"detail":"Não foi possível confirmar um percurso sem degraus. Nenhuma rota foi recomendada."},headers=headers);return
         if estado["modo"]=="atrasado":
             pendentes.append(r);return
         if estado["modo"]=="erro":
@@ -91,6 +95,19 @@ def executar(browser, nome, viewport):
         print(f"PASS {nome}: ordenação e seleção de alternativa",flush=True)
         detalhe.scroll_into_view_if_needed()
         page.screenshot(path=str(PASTA/f"{nome}-03-confirmada.png"),full_page=True)
+        sem_escadas=page.get_by_role("checkbox",name="Preciso de percurso sem escadas")
+        sem_escadas.focus()
+        expect(sem_escadas).to_be_focused()
+        sem_escadas.press("Space")
+        expect(sem_escadas).to_be_checked()
+        expect(detalhe).to_have_count(0)
+        buscar.click()
+        expect(page.get_by_role("alert")).to_contain_text("Nenhuma rota foi recomendada.")
+        assert pedidos[-1]["evitar_escadas"] is True
+        expect(detalhe).to_have_count(0)
+        sem_escadas.click()
+        expect(sem_escadas).not_to_be_checked()
+        print(f"PASS {nome}: exigência sem escadas, teclado, alerta e ausência de rota indevida",flush=True)
         page.get_by_role("checkbox",name="Priorizar menos caminhada").click()
         expect(detalhe).to_have_count(0)
         estado["modo"]="atrasado"
