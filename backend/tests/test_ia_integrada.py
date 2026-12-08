@@ -7,14 +7,41 @@ from backend.src.assistente.previsao import Previsao
 client = TestClient(app)
 
 
-def test_privacidade_do_app_preserva_tema_do_classificador():
+def test_privacidade_do_app_informa_politica_real_sem_depender_do_classificador():
+    with patch("backend.src.agente_api.preparar_modelo") as modelo, patch(
+        "backend.src.agente_api.historico_ia.conectar"
+    ) as banco:
+        for pergunta in ("O app guarda minhas perguntas?", "O chat armazena minhas conversas?"):
+            r = client.post("/agente/conversar", json={"pergunta": pergunta})
+            assert r.status_code == 200
+            resposta = r.json()
+            assert resposta["origem_resposta"] == "orientacao_do_app"
+            assert resposta["fontes"] == []
+            assert resposta["historico"]["status"] == "desativado"
+            assert "Sem consentimento" in resposta["resposta"]
+            assert "30 dias" in resposta["resposta"]
+            assert "perguntas públicas predefinidas" in resposta["resposta"]
+            assert "excluir a sessão" in resposta["resposta"]
+        modelo.assert_not_called()
+        banco.assert_not_called()
+
+
+def test_classificador_ainda_aceita_tema_historico_privacidade():
     previsao = Previsao("Orientação de privacidade.", "H05", "historico_privacidade", 0.9)
-    with patch("backend.src.agente_api.preparar_modelo", return_value=object()), patch(
-        "backend.src.agente_api.prever", return_value=previsao
-    ):
-        resposta = client.post("/agente/conversar", json={"pergunta": "O app guarda minhas perguntas?"}).json()
+    with patch("backend.src.agente_api.carregar", return_value=[]), patch(
+        "backend.src.agente_api.consultar_documentos",
+        return_value={"origem_resposta": "sem_resposta_verificada", "fontes": []}
+    ), patch("backend.src.agente_api.responder", return_value={"status": "sem_resposta"}), patch(
+        "backend.src.agente_api.preparar_modelo", return_value=object()
+    ), patch("backend.src.agente_api.prever", return_value=previsao) as classificar:
+        r = client.post("/agente/conversar", json={"pergunta": "O aplicativo mantém minhas dúvidas?"})
+    assert r.status_code == 200
+    classificar.assert_called_once()
+    resposta = r.json()
     assert resposta["origem_resposta"] == "classificador_academico"
+    assert resposta["resposta"] == previsao.resposta
     assert resposta["fontes"] == []
+    assert resposta["historico"]["status"] == "desativado"
 
 
 def test_gps_e_horarios_do_app():
