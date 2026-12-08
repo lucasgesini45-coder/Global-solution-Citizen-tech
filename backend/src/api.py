@@ -10,6 +10,7 @@ from .enderecos_api import router as enderecos_router
 from .assistente.rotas_api import roteador as roteador_assistente
 from .acessibilidade_api import router as router_acessibilidade
 from .agente_api import router as router_agente
+from .historico_ia import router as router_historico
 
 from .transporte.cobertura_api import router as cobertura_router
 from .horarios_api import router as router_horarios
@@ -30,6 +31,7 @@ app.include_router(enderecos_router)
 app.include_router(roteador_assistente)
 app.include_router(router_acessibilidade)
 app.include_router(router_agente)
+app.include_router(router_historico)
 
 
 class Pergunta(BaseModel):

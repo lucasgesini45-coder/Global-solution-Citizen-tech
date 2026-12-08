@@ -381,7 +381,7 @@
         "A conversa com o assistente é armazenada?",
         "Existe registro do que eu pergunto aqui?"
       ],
-      "resposta": "O assistente atual não guarda as perguntas em um banco de histórico. A conversa fica na interface durante o uso; evite compartilhar dados pessoais.",
+      "resposta": "Sem consentimento, o agente não guarda as perguntas. Com histórico disponível e autorizado, registra interações por até 30 dias; só perguntas públicas predefinidas podem ter texto salvo. Você pode excluir a sessão.",
       "status_funcionalidade": "implementada",
       "fontes_no_repositorio": [
         "backend/src/agente_api.py",

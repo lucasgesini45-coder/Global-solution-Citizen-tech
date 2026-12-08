@@ -1,12 +1,13 @@
 """Orquestrador do chat: rotas reais, orientações verificadas e classificador local.
 
 Não inventa linhas, tarifas, acessibilidade ou referências oficiais.
-Não guarda mensagens, GPS ou histórico do usuário no servidor.
+Histórico PostgreSQL opcional, somente com consentimento; GPS nunca é persistido pelo histórico.
 """
 from __future__ import annotations
 
 import re
 import unicodedata
+from uuid import UUID
 
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field
@@ -17,6 +18,7 @@ from .assistente.rotas_api import preparar_modelo
 from .assistente.previsao import prever
 from .documentos_transporte import consultar_documentos, escopo, resposta_limite, bloqueado
 from .avaliacao_cidada import CASOS
+from . import historico_ia
 import json
 
 router = APIRouter(prefix="/agente", tags=["Agente Cidadão"])
@@ -29,6 +31,8 @@ class ConversaEntrada(BaseModel):
     modal: str = Field(default="todos", pattern=r"^(todos|onibus|ferroviario|ape)$")
     priorizar_menos_caminhada: bool = False
     evitar_escadas: bool = False
+    consentimento_historico: bool = False
+    sessao_historico: UUID | None = None
 
 
 def normalizar(texto: str) -> str:
@@ -77,12 +81,24 @@ def perguntas_academicas():
 
 @router.post("/conversar")
 def conversar(body: ConversaEntrada):
+    resultado = _responder_conversa(body)
+    if body.consentimento_historico:
+        historico = historico_ia.registrar(body.pergunta.strip(), resultado, True, body.sessao_historico,
+                                         contexto=body.tema_contexto)
+    else:
+        historico = {"status": "desativado"}
+    return {**resultado, "historico": historico}
+
+
+def _responder_conversa(body: ConversaEntrada):
     pergunta = body.pergunta.strip()
     if len(pergunta) < 2:
         raise HTTPException(status_code=422, detail="Digite uma pergunta com pelo menos 2 caracteres.")
 
     texto_livre = normalizar(pergunta)
     contexto_pcd = None
+    if re.search(r"\b(historico|privacidade|guarda|guardadas|armazena|grava|salva|registra)\b", texto_livre) and re.search(r"\b(assistente|agente|chat|perguntas|mensagens|conversas|historico)\b", texto_livre) and not bloqueado(pergunta) and not pede_trajeto(pergunta):
+        return resposta_limite(historico_ia.AVISO_PRIVACIDADE, "orientacao_do_app")
     if re.fullmatch(r"(oi|ola|bom dia|boa tarde|boa noite|tudo bem|e ai)[!?. ]*", texto_livre):
         return resposta_limite("Olá! Posso ajudar com transporte público, rotas, tarifas e acessibilidade em São Paulo. O que você gostaria de saber?", "orientacao_do_app")
     if re.fullmatch(r"((muito )?obrigad[oa]|valeu|entendi|ok|beleza)[!?. ]*", texto_livre):
