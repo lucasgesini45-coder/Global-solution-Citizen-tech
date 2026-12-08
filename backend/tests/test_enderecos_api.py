@@ -113,6 +113,26 @@ class EnderecosTestes(unittest.TestCase):
                 _json_http("https://photon.komoot.io/api?q=teste")
         self.assertIn("conectar ao Photon", e.exception.detail)
 
+    def test_diagnostico_conexao_nao_registra_consulta(self):
+        import socket
+        import ssl
+        for causa, tipo in [(socket.gaierror(-2, "endereco privado"), "dns"),
+                            (ssl.SSLError("endereco privado"), "tls"),
+                            (TimeoutError("endereco privado"), "timeout")]:
+            with self.subTest(tipo=tipo), patch("backend.src.enderecos_api.urlopen", side_effect=URLError(causa)), patch("backend.src.enderecos_api.time.sleep"):
+                with self.assertLogs("backend.src.enderecos_api", level="WARNING") as registros:
+                    with self.assertRaises(HTTPException):
+                        _json_http("https://photon.komoot.io/api?q=endereco-privado")
+                self.assertEqual(len(registros.output), 2)
+                self.assertIn(tipo, registros.output[-1])
+                self.assertNotIn("endereco", " ".join(registros.output))
+
+    def test_photon_reconecta_apos_falha_transitoria(self):
+        import io
+        with patch("backend.src.enderecos_api.urlopen", side_effect=[URLError(TimeoutError()), io.BytesIO(b'{"features":[]}')]) as http, patch("backend.src.enderecos_api.time.sleep"):
+            self.assertEqual(_json_http("https://photon.komoot.io/api?q=teste"), {"features":[]})
+            self.assertEqual(http.call_count, 2)
+
     def test_busca_photon_nao_envia_idioma_incompativel(self):
         _buscar_cache.cache_clear()
         mock_resposta = {"features": [

@@ -7,8 +7,11 @@ from __future__ import annotations
 
 import json
 from datetime import datetime
+import logging
 import math
 import os
+import socket
+import ssl
 import time
 from collections import OrderedDict
 from threading import Lock
@@ -20,7 +23,8 @@ from fastapi import APIRouter, HTTPException, Query
 from pydantic import BaseModel, Field
 
 router = APIRouter(tags=["Endereços e rotas reais"])
-PHOTON_URL = os.getenv("PHOTON_API_URL", "https://photon.komoot.io/api").strip()
+PHOTON_URL = os.getenv("PHOTON_API_URL", "").strip() or "https://photon.komoot.io/api"
+logger = logging.getLogger(__name__)
 ORS_URL = "https://api.openrouteservice.org/v2/directions/foot-walking/geojson"
 AGENTE = "CitizenMobilidadeFIAP/0.2 (prototipo-academico)"
 _lock = Lock()
@@ -33,8 +37,23 @@ _cache_lock = Lock()
 _cache_enderecos: OrderedDict[str, tuple[float, list[dict]]] = OrderedDict()
 
 
+def _tipo_falha_conexao(exc: BaseException) -> str:
+    # URLError pode encapsular DNS, timeout e TLS. Não registrar a exceção
+    # textual, URL, parâmetros, cabeçalhos ou o endereço pesquisado.
+    causa = exc.reason if isinstance(exc, URLError) else exc
+    if isinstance(causa, socket.gaierror):
+        return "dns"
+    if isinstance(causa, ssl.SSLError):
+        return "tls"
+    if isinstance(causa, TimeoutError):
+        return "timeout"
+    if isinstance(causa, ConnectionError):
+        return "conexao"
+    return "rede"
+
+
 def _json_http(url: str, *, payload: dict | None = None, headers: dict | None = None, max_bytes: int = 400_000) -> dict:
-    provedor = "Transitous" if "transitous.org" in url else "Photon"
+    provedor = "Transitous" if "transitous.org" in url else "OpenRouteService" if url.startswith(ORS_URL) else "Photon"
     body = json.dumps(payload).encode("utf-8") if payload is not None else None
     h = {"User-Agent": AGENTE, "Accept": "application/json"}
     if body is not None:
@@ -73,10 +92,12 @@ def _json_http(url: str, *, payload: dict | None = None, headers: dict | None = 
                     pass
             raise HTTPException(status_code=503, detail=f"{provedor} rejeitou a busca (HTTP {exc.code}).{detalhe} Tente novamente ou marque os pontos diretamente no mapa.") from exc
         except (URLError, TimeoutError, OSError) as exc:
+            logger.warning("Provedor %s: falha de conexão (%s), tentativa %d/%d",
+                           provedor, _tipo_falha_conexao(exc), indice + 1, tentativas)
             if indice + 1 < tentativas:
                 time.sleep(1)
                 continue
-            raise HTTPException(status_code=503, detail=f"Não foi possível conectar ao {provedor}. Verifique a internet do computador onde roda o backend.") from exc
+            raise HTTPException(status_code=503, detail=f"Não foi possível conectar ao {provedor}. Tente novamente em instantes ou marque os pontos diretamente no mapa.") from exc
         except (ValueError, UnicodeError) as exc:
             raise HTTPException(status_code=503, detail=f"O serviço {provedor} respondeu com dados inválidos.") from exc
     raise HTTPException(status_code=503, detail="Busca de endereços indisponível.")

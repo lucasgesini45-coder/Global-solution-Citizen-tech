@@ -23,10 +23,24 @@ def normalizar(s):
 
 def escolher(page, campo, consulta, nomes):
     entrada=page.get_by_label(campo,exact=True)
-    with page.expect_response(lambda r: "/enderecos/sugestoes?" in r.url and r.request.method=="GET",timeout=45000) as resp:
-        entrada.fill(consulta)
-    r=resp.value
-    dados=r.json()
+    from urllib.parse import parse_qs, urlparse
+    for tentativa in range(2):
+        with page.expect_response(lambda r: "/enderecos/sugestoes?" in r.url and
+                                  r.request.method=="GET" and
+                                  parse_qs(urlparse(r.url).query).get("q")==[consulta],
+                                  timeout=45000) as resp:
+            entrada.fill(consulta)
+        r=resp.value
+        dados=r.json()
+        if r.ok:
+            break
+        # Repetir apenas falha transitória de conexão, sem simular resultados
+        # nem ignorar falhas definitivas. O backend já faz retry limitado.
+        if tentativa or r.status!=503 or "conectar ao Photon" not in str(dados.get("detail","")):
+            break
+        print("Photon indisponível: uma nova tentativa após 5 segundos.",flush=True)
+        entrada.fill("")
+        page.wait_for_timeout(5000)
     assert r.ok,(r.status,dados)
     candidatos=dados.get("resultados",[])
     prefixos=tuple(normalizar(n) for n in nomes)
