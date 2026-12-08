@@ -105,9 +105,20 @@ def executar(browser, nome, viewport):
         expect(page.get_by_role("alert")).to_contain_text("Nenhuma rota foi recomendada.")
         assert pedidos[-1]["evitar_escadas"] is True
         expect(detalhe).to_have_count(0)
+        # A tecla Enter continua funcionando pelo Pressable original.
+        sem_escadas.press("Enter")
+        expect(sem_escadas).not_to_be_checked()
+        # Repetição de tecla não deve alternar várias vezes; só ativa ao soltar.
+        sem_escadas.focus()
+        page.keyboard.down("Space")
+        page.keyboard.down("Space")
+        expect(sem_escadas).not_to_be_checked()
+        page.keyboard.up("Space")
+        expect(sem_escadas).to_be_checked()
+        # Clique/toque continuam pelo caminho original.
         sem_escadas.click()
         expect(sem_escadas).not_to_be_checked()
-        print(f"PASS {nome}: exigência sem escadas, teclado, alerta e ausência de rota indevida",flush=True)
+        print(f"PASS {nome}: exigência sem escadas, Espaço, Enter, repetição, clique e alerta",flush=True)
         page.get_by_role("checkbox",name="Priorizar menos caminhada").click()
         expect(detalhe).to_have_count(0)
         estado["modo"]="atrasado"

@@ -14,3 +14,6 @@ Não há fonte operacional de acessibilidade por trecho, elevadores ao vivo ou e
 
 ## Operação local
 Instalar backend/requirements.txt. Executar `python -m pytest backend/tests -v`; validar malha com `python validar_limite_municipal.py`; gerar formulário com `python preparar_coleta_acessibilidade.py`. A inspeção da planilha é local e não deve receber dados pessoais em repositório público. O PR antigo contém melhorias de busca por número/logradouro e tarifas antigas não importadas nesta etapa; precisam revisão independente para preservar a contingência e o motor atual.
+
+## Correção de teclado
+React Native Web 0.21 ativa Espaço nativamente em botões, mas não em controles com papel checkbox. O componente complementa Espaço em checkbox/radio/switch/tab no navegador: previne rolagem, ignora repetição, cancela ao perder foco e dispara um clique no keyup. Enter e toque preservados. O E2E verifica ativação, desativação, repetição e ausência de recomendação sem comprovação.
