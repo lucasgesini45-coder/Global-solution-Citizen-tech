@@ -196,6 +196,48 @@ export default function Home(){
  const [chatTexto,setChatTexto]=useState("");const [chat,setChat]=useState<{autor:"pessoa"|"agente";texto:string;fonte?:string;aviso?:string;sugestoes?:string[]}[]>([]);
  const [chatCarregando,setChatCarregando]=useState(false);
  const [temaChat,setTemaChat]=useState<string|null>(null);
+ const [historicoAtivo,setHistoricoAtivo]=useState(false);
+ const [historicoDisponivel,setHistoricoDisponivel]=useState(false);
+ const [historicoOcupado,setHistoricoOcupado]=useState(false);
+ const [sessaoHistorico,setSessaoHistorico]=useState<string|null>(null);
+ const sessaoRef=useRef<string|null>(null);
+ const travaChat=useRef(false);
+ const travaHistorico=useRef(false);
+ const [historicoAviso,setHistoricoAviso]=useState("");
+ const [registrosHistorico,setRegistrosHistorico]=useState<{criado_em:string;pergunta:string|null;resposta:string|null;categoria:string|null}[]|null>(null);
+ const chaveHistorico="citizen.historico.sessao.v1";
+ function guardarSessao(valor:string|null){
+   sessaoRef.current=valor;setSessaoHistorico(valor);
+   if(Platform.OS==="web"){try{if(valor)sessionStorage.setItem(chaveHistorico,valor);else sessionStorage.removeItem(chaveHistorico);}catch{}}
+ }
+ useEffect(()=>{
+   if(Platform.OS==="web"){try{const valor=sessionStorage.getItem(chaveHistorico);if(valor&&/^[0-9a-f-]{36}$/i.test(valor))guardarSessao(valor);}catch{}}
+   let ativo=true;
+   fetch(API+"/agente/historico/status").then(r=>r.ok?r.json():null).then(d=>{if(ativo)setHistoricoDisponivel(d?.disponivel===true);}).catch(()=>{});
+   return ()=>{ativo=false;};
+ },[]);
+ async function obterSessaoHistorico(){
+   if(sessaoRef.current)return sessaoRef.current;
+   const r=await fetch(API+"/agente/historico/sessao",{method:"POST"});
+   if(!r.ok)throw new Error("Histórico indisponível.");
+   const d=await r.json();
+   if(typeof d.sessao!=="string"||!d.sessao)throw new Error("Sessão indisponível.");
+   guardarSessao(d.sessao);
+   return d.sessao as string;
+ }
+ async function gerenciarHistorico(apagar:boolean){
+   if(travaChat.current||travaHistorico.current||!sessaoRef.current)return;
+   travaHistorico.current=true;setHistoricoOcupado(true);setHistoricoAviso("");
+   if(apagar)setHistoricoAtivo(false);
+   try{
+     const r=await fetch(API+"/agente/historico/"+(apagar?"apagar":"consultar"),{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({sessao:sessaoRef.current})});
+     if(!r.ok)throw new Error("Não foi possível "+(apagar?"excluir":"consultar")+" o histórico. Tente novamente.");
+     const d=await r.json();
+     if(apagar){guardarSessao(null);setRegistrosHistorico(null);setHistoricoAviso("Histórico salvo excluído. A conversa atual continua nesta tela.");}
+     else{setRegistrosHistorico(Array.isArray(d.interacoes)?d.interacoes:[]);}
+   }catch(e){setHistoricoAviso(e instanceof Error?e.message:"Histórico indisponível.");}
+   finally{travaHistorico.current=false;setHistoricoOcupado(false);}
+ }
  const [demo,setDemo]=useState<RespostaDemo|null>(null);
  const [demoCarregando,setDemoCarregando]=useState(false);
  const [demoErro,setDemoErro]=useState("");
@@ -293,18 +335,25 @@ export default function Home(){
  }
  async function perguntar(pergunta=chatTexto){
    const texto=pergunta.trim();
-   if(!texto || chatCarregando)return;
+   if(!texto || travaChat.current || travaHistorico.current)return;
+   travaChat.current=true;
    const versao=versaoRota.current;
    setChatTexto("");
    setChat(c=>[...c,{autor:"pessoa",texto}]);
    setChatCarregando(true);
    try{
+     let sessao:string|null=null;
+     if(historicoAtivo){
+       try{sessao=await obterSessaoHistorico();}catch{setHistoricoAviso("Histórico indisponível; a conversa continua sem gravação.");}
+     }
      const r=await fetch(API+"/agente/conversar",{
        method:"POST",
        headers:{"Content-Type":"application/json"},
        body:JSON.stringify({
          pergunta:texto,
          tema_contexto:temaChat,
+         consentimento_historico:historicoAtivo&&!!sessao,
+         sessao_historico:sessao,
          origem:origemGeo?{lat:origemGeo.lat,lon:origemGeo.lon}:null,
          destino:destinoGeo?{lat:destinoGeo.lat,lon:destinoGeo.lon}:null,
          modal,
@@ -312,10 +361,14 @@ export default function Home(){
          evitar_escadas:evitarEscadas,
        }),
      });
-     const data=(await r.json().catch(()=>({}))) as Consulta & {detail?:string};
+     const data=(await r.json().catch(()=>({}))) as Consulta & {detail?:string;historico?:{status:string;texto_omitido?:boolean}};
      if(!r.ok){
        const detail=typeof data.detail==="string"?data.detail:"Não foi possível acessar o agente.";
        throw new Error(detail);
+     }
+     if(historicoAtivo&&sessao){
+       setHistoricoAviso(data.historico?.status==="salvo"?(data.historico.texto_omitido?"Registro salvo sem texto.":"Interação pública salva."):"Histórico indisponível; a conversa continua.");
+       setRegistrosHistorico(null);
      }
      setTemaChat(data.tema_contexto??null);
      if(versao===versaoRota.current&&!requisicao.current&&data.rota && Array.isArray(data.rota.trajeto) && Array.isArray(data.rota.trechos)){
@@ -334,7 +387,7 @@ export default function Home(){
      }]);
    }catch(e){
      setChat(c=>[...c,{autor:"agente",texto:e instanceof Error?e.message:"Não foi possível consultar o agente."}]);
-   }finally{setChatCarregando(false);}
+   }finally{travaChat.current=false;setChatCarregando(false);}
  }
 
  return <ScrollView style={v.bg} contentContainerStyle={v.page}>
@@ -556,6 +609,18 @@ export default function Home(){
        <View style={v.suggestions}>{sugestoesChat.map(t=><Pressable key={t} style={v.suggestion} onPress={()=>perguntar(t)}><Text style={v.suggestionText}>{t}</Text></Pressable>)}</View>
        <ScrollView style={v.chatHistory} nestedScrollEnabled><View style={{gap:10}}>{chat.length===0?<Text style={v.chatEmpty}>Pergunte sobre mobilidade ou peça um trajeto. Para calcular uma viagem, selecione origem e destino no planejador.</Text>:chat.map((m,i)=><View key={i} style={[v.chatBubble,m.autor==="pessoa"?v.chatBubbleUser:v.chatBubbleAi]}><Text style={[v.chatBubbleText,m.autor==="pessoa"&&{color:"#fff"}]}>{m.texto}</Text>{!!m.fonte&&<Text style={v.chatSource}>{m.fonte}</Text>}{!!m.aviso&&<Text style={v.chatSource}>{m.aviso}</Text>}{!!m.sugestoes?.length&&<View style={{flexDirection:"row",gap:6,flexWrap:"wrap",marginTop:8}}>{m.sugestoes.map((s,j)=><Pressable key={j} onPress={()=>perguntar(s)} style={v.suggestion}><Text style={v.suggestionText}>{s}</Text></Pressable>)}</View>}</View>)}</View></ScrollView>
        <View style={v.chatInput}><TextInput accessibilityLabel="Pergunta para o agente de IA" value={chatTexto} onChangeText={setChatTexto} placeholder="Escreva sua pergunta..." placeholderTextColor="#9baec2" onSubmitEditing={()=>perguntar()} returnKeyType="send" style={v.chatField}/><Pressable style={v.chatSend} onPress={()=>perguntar()} accessibilityLabel="Enviar pergunta">{chatCarregando?<ActivityIndicator color="#fff"/>:<Icone name="send" size={18} color="#fff"/>}</Pressable></View>
+       <View style={{marginTop:12,gap:8}}>
+         <Pressable accessibilityRole="checkbox" accessibilityLabel="Autorizar histórico por 30 dias" accessibilityState={{checked:historicoAtivo,disabled:!historicoDisponivel||chatCarregando||historicoOcupado}} disabled={!historicoDisponivel||chatCarregando||historicoOcupado} onPress={()=>{setHistoricoAtivo(x=>!x);setHistoricoAviso("");}} style={{flexDirection:"row",gap:8,alignItems:"center"}}>
+           <Text style={{fontSize:14,color:"#445b74"}}>{historicoAtivo?"☑":"☐"} Autorizar histórico por 30 dias</Text>
+         </Pressable>
+         <Text style={v.assistantFootnote}>{historicoDisponivel?"Opcional. Guarda metadados e texto apenas de perguntas públicas predefinidas; não guarda rotas ou texto livre. Desmarcar interrompe novos registros.":"Histórico indisponível. Você pode conversar normalmente sem gravação."}</Text>
+         {!!sessaoHistorico&&<View style={{flexDirection:"row",flexWrap:"wrap",gap:8}}>
+           <Pressable accessibilityRole="button" disabled={chatCarregando||historicoOcupado} style={v.detailsToggle} onPress={()=>gerenciarHistorico(false)}><Text style={v.detailsToggleText}>Ver histórico salvo</Text></Pressable>
+           <Pressable accessibilityRole="button" disabled={chatCarregando||historicoOcupado} style={v.detailsToggle} onPress={()=>gerenciarHistorico(true)}><Text style={v.detailsToggleText}>Excluir histórico salvo</Text></Pressable>
+         </View>}
+         {!!historicoAviso&&<Text accessibilityLiveRegion="polite" style={v.assistantFootnote}>{historicoAviso}</Text>}
+         {registrosHistorico!==null&&<View style={{gap:5}}><Text style={v.assistantFootnote}>Últimos registros da sessão</Text>{registrosHistorico.length===0?<Text style={v.chatEmpty}>Nenhum registro salvo.</Text>:registrosHistorico.map((item,i)=><View key={i} style={v.chatBubbleAi}><Text style={v.chatBubbleText}>{item.pergunta||"Interação sem texto"}{item.resposta?"\n"+item.resposta:""}</Text><Text style={v.chatSource}>{horarioBR(item.criado_em)} · {item.categoria||"Sem categoria"}</Text></View>)}</View>}
+       </View>
        <Text style={v.assistantFootnote}>As rotas são consultadas em dados externos; respostas sobre o aplicativo podem vir de uma base acadêmica. Confirme tarifas, acessibilidade e direitos em fontes oficiais.</Text>
      </View>
 
