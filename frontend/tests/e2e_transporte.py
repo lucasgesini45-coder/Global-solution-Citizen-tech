@@ -96,6 +96,8 @@ def executar(browser, nome, viewport):
         detalhe.scroll_into_view_if_needed()
         page.screenshot(path=str(PASTA/f"{nome}-03-confirmada.png"),full_page=True)
         sem_escadas=page.get_by_role("checkbox",name="Preciso de percurso sem escadas")
+        expect(sem_escadas).to_have_js_property("tagName", "BUTTON")
+        expect(sem_escadas).not_to_be_checked()
         sem_escadas.focus()
         expect(sem_escadas).to_be_focused()
         sem_escadas.press("Space")
@@ -105,7 +107,7 @@ def executar(browser, nome, viewport):
         expect(page.get_by_role("alert")).to_contain_text("Nenhuma rota foi recomendada.")
         assert pedidos[-1]["evitar_escadas"] is True
         expect(detalhe).to_have_count(0)
-        # A tecla Enter continua funcionando pelo Pressable original.
+        # Enter usa a ativação nativa do botão HTML.
         sem_escadas.press("Enter")
         expect(sem_escadas).not_to_be_checked()
         # Repetição de tecla não deve alternar várias vezes; só ativa ao soltar.
@@ -115,7 +117,7 @@ def executar(browser, nome, viewport):
         expect(sem_escadas).not_to_be_checked()
         page.keyboard.up("Space")
         expect(sem_escadas).to_be_checked()
-        # Clique/toque continuam pelo caminho original.
+        # Clique continua pelo mesmo onClick nativo.
         sem_escadas.click()
         expect(sem_escadas).not_to_be_checked()
         print(f"PASS {nome}: exigência sem escadas, Espaço, Enter, repetição, clique e alerta",flush=True)
