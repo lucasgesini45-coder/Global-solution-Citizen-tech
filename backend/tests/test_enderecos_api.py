@@ -155,7 +155,7 @@ class EnderecosTestes(unittest.TestCase):
         self.addCleanup(_buscar_cache.cache_clear)
         erro = HTTPException(status_code=503, detail="timeout")
         erro.__cause__ = URLError(TimeoutError())
-        fake = [{"nome": "Rua encontrada", "lat": -23.55, "lon": -46.64",
+        fake = [{"nome": "Rua encontrada", "lat": -23.55, "lon": -46.64,
                  "fonte": "OpenStreetMap/Photon", "modo": "photon_alternativo"}]
         with patch.object(api, "PHOTON_FALLBACK_URL", "https://geocodificador.example/api"), patch.object(api, "_consultar_photon", side_effect=[erro, fake]) as busca:
             self.assertEqual(sugestoes("Rua encontrada")["modo"], "photon_alternativo")
