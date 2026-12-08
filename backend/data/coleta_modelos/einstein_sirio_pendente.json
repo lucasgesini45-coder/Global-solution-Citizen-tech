@@ -1,0 +1,45 @@
+{
+  "versao_esquema": "1.0",
+  "tipo_documento": "COLETA_PENDENTE",
+  "criterio": "PASSAGEM_SEM_DEGRAUS",
+  "registros": [
+    {
+      "id_evidencia": "COLETA_EINSTEIN_SAIDA_A",
+      "id_trecho": "",
+      "descricao_local": "Einstein Morumbi — saída principal do Bloco A, conforme indicação do usuário",
+      "escopo_observado": "Verificar a saída indicada e a ligação à calçada externa; delimitar os extremos e confirmar a geometria antes da associação ao trecho.",
+      "referencia_fonte": "",
+      "responsavel_coleta": "",
+      "responsavel_revisao": "",
+      "justificativa_validade": "",
+      "tipo_fonte": "",
+      "condicao": "DESCONHECIDA",
+      "data_observacao": "",
+      "valido_ate": "",
+      "observacoes": "Escopo proposto para coleta, ainda não observado. Não há fonte ou condição física confirmada."
+    },
+    {
+      "id_evidencia": "COLETA_SIRIO_ENTRADA",
+      "id_trecho": "",
+      "descricao_local": "Sírio-Libanês Bela Vista — entrada principal, conforme indicação do usuário",
+      "escopo_observado": "Verificar a ligação da calçada externa à entrada indicada; delimitar os extremos e confirmar a geometria antes da associação ao trecho.",
+      "referencia_fonte": "",
+      "responsavel_coleta": "",
+      "responsavel_revisao": "",
+      "justificativa_validade": "",
+      "tipo_fonte": "",
+      "condicao": "DESCONHECIDA",
+      "data_observacao": "",
+      "valido_ate": "",
+      "observacoes": "Escopo proposto para coleta, ainda não observado. Não há fonte ou condição física confirmada."
+    }
+  ],
+  "contexto_percurso": {
+    "origem_informada": "Hospital Albert Einstein, unidade Morumbi, saída principal do Bloco A",
+    "destino_informado": "Hospital Sírio-Libanês, unidade Bela Vista, entrada principal na Rua Dona Adma Jafet",
+    "modo_solicitado": "TRANSPORTE_PUBLICO_E_CAMINHADA",
+    "origem_da_descricao": "Unidades e modo confirmados pelo usuário; acessos exatos ainda precisam de evidência.",
+    "itinerario_selecionado": false,
+    "aviso": "Rascunho de escopos de coleta. Não representa todos os trechos do percurso nem comprova acesso sem degraus."
+  }
+}
