@@ -125,13 +125,52 @@ class EnderecosTestes(unittest.TestCase):
                         _json_http("https://photon.komoot.io/api?q=endereco-privado")
                 self.assertEqual(len(registros.output), 2)
                 self.assertIn(tipo, registros.output[-1])
-                self.assertNotIn("endereco", " ".join(registros.output))
+                mensagens = " ".join(r.getMessage() for r in registros.records)
+                self.assertNotIn("endereco privado", mensagens)
+                self.assertNotIn("endereco-privado", mensagens)
+                self.assertNotIn("https://", mensagens)
 
     def test_photon_reconecta_apos_falha_transitoria(self):
         import io
         with patch("backend.src.enderecos_api.urlopen", side_effect=[URLError(TimeoutError()), io.BytesIO(b'{"features":[]}')]) as http, patch("backend.src.enderecos_api.time.sleep"):
             self.assertEqual(_json_http("https://photon.komoot.io/api?q=teste"), {"features":[]})
             self.assertEqual(http.call_count, 2)
+
+    def test_fallback_catalogo_publico_preserva_fonte_e_nao_inventa_endereco(self):
+        from backend.src import enderecos_api as api
+        _buscar_cache.cache_clear()
+        self.addCleanup(_buscar_cache.cache_clear)
+        with patch.object(api, "PHOTON_FALLBACK_URL", ""), patch.object(api, "_consultar_photon", side_effect=HTTPException(status_code=503, detail="off")):
+            r = sugestoes("Terminal Santo Amaro, São Paulo")
+            self.assertEqual(r["modo"], "catalogo_local")
+            self.assertEqual(r["resultados"][0]["fonte"], "OpenStreetMap/Photon")
+            self.assertEqual(r["resultados"][0]["data_consulta"], "2026-12-07")
+            for q in ("Terminal Santo Amaro 123", "Terminal Santo Amaro, Rio de Janeiro", "Rua desconhecida 123"):
+                with self.assertRaises(HTTPException):
+                    sugestoes(q)
+
+    def test_fallback_photon_configurado_em_falha_transitoria(self):
+        from backend.src import enderecos_api as api
+        _buscar_cache.cache_clear()
+        self.addCleanup(_buscar_cache.cache_clear)
+        erro = HTTPException(status_code=503, detail="timeout")
+        erro.__cause__ = URLError(TimeoutError())
+        fake = [{"nome": "Rua encontrada", "lat": -23.55, "lon": -46.64",
+                 "fonte": "OpenStreetMap/Photon", "modo": "photon_alternativo"}]
+        with patch.object(api, "PHOTON_FALLBACK_URL", "https://geocodificador.example/api"), patch.object(api, "_consultar_photon", side_effect=[erro, fake]) as busca:
+            self.assertEqual(sugestoes("Rua encontrada")["modo"], "photon_alternativo")
+            self.assertEqual(busca.call_args.args, ("Rua encontrada", "https://geocodificador.example/api"))
+
+    def test_nao_contorna_limite_do_provedor(self):
+        from backend.src import enderecos_api as api
+        _buscar_cache.cache_clear()
+        self.addCleanup(_buscar_cache.cache_clear)
+        erro = HTTPException(status_code=503, detail="limite")
+        erro.__cause__ = HTTPError("https://photon.komoot.io/api", 429, "limite", None, None)
+        with patch.object(api, "PHOTON_FALLBACK_URL", "https://geocodificador.example/api"), patch.object(api, "_consultar_photon", side_effect=erro) as busca:
+            with self.assertRaises(HTTPException):
+                sugestoes("Rua desconhecida 123")
+            self.assertEqual(busca.call_count, 1)
 
     def test_busca_photon_nao_envia_idioma_incompativel(self):
         _buscar_cache.cache_clear()

@@ -1,0 +1,149 @@
+{
+  "data_consulta": "2026-12-07",
+  "artefato": 16062429633,
+  "sha256": "cb8a0578c2c7f99feed73c42849af7da8c9554285ac49fd656576fbda42244fa",
+  "atribuicao": "© OpenStreetMap contributors (dados Photon); demais fontes indicadas por ponto",
+  "status": "referencia_geografica_previamente_consultada_nao_validada_em_campo",
+  "pontos": [
+    {
+      "consulta": "Praça da Sé, São Paulo",
+      "nome": "Praça da Sé, Sé, São Paulo",
+      "lat": -23.5503898,
+      "lon": -46.633081,
+      "fonte": "OpenStreetMap/Photon"
+    },
+    {
+      "consulta": "Terminal Parque Dom Pedro II, São Paulo",
+      "nome": "Terminal Parque Dom Pedro II, Passarela Nakhle Elias Hamouche, Sé, São Paulo",
+      "lat": -23.5471683,
+      "lon": -46.630034,
+      "fonte": "OpenStreetMap/Photon"
+    },
+    {
+      "consulta": "Terminal Santo Amaro, São Paulo",
+      "nome": "Terminal Santo Amaro, Travessa Amador Bueno, Jardim Santo Amaro, São Paulo",
+      "lat": -23.6544407,
+      "lon": -46.7125979,
+      "fonte": "OpenStreetMap/Photon"
+    },
+    {
+      "consulta": "Terminal João Dias, São Paulo",
+      "nome": "Terminal João Dias, Jardim São Luís, São Paulo",
+      "lat": -23.6438156,
+      "lon": -46.7339355,
+      "fonte": "OpenStreetMap/Photon"
+    },
+    {
+      "consulta": "Terminal Pinheiros, São Paulo",
+      "nome": "Terminal Pinheiros, Avenida Doutora Ruth Cardoso, Pinheiros, São Paulo",
+      "lat": -23.5664427,
+      "lon": -46.7018587,
+      "fonte": "OpenStreetMap/Photon"
+    },
+    {
+      "consulta": "Terminal Lapa, São Paulo",
+      "nome": "Terminal Lapa, Viaduto Comendador Elias Nagib Breim, Lapa, São Paulo",
+      "lat": -23.5201231,
+      "lon": -46.700012,
+      "fonte": "OpenStreetMap/Photon"
+    },
+    {
+      "consulta": "Estação Sé, São Paulo",
+      "nome": "Estação Sé, São Paulo",
+      "lat": -23.5505,
+      "lon": -46.6331,
+      "fonte": "https://themetromap.com/pt-br/brazil/sao-paulo/sao-paulo-metro-and-urban-trains/stations/se"
+    },
+    {
+      "consulta": "Estação Tucuruvi, São Paulo",
+      "nome": "Estação Tucuruvi, São Paulo",
+      "lat": -23.4801,
+      "lon": -46.6032,
+      "fonte": "https://themetromap.com/pt-br/brazil/sao-paulo/sao-paulo-metro-and-urban-trains/stations/tucuruvi"
+    },
+    {
+      "consulta": "Estação Paraíso, São Paulo",
+      "nome": "Estação Paraíso, Rua Vergueiro, Paraíso, São Paulo",
+      "lat": -23.576102,
+      "lon": -46.6404782,
+      "fonte": "OpenStreetMap/Photon"
+    },
+    {
+      "consulta": "Estação Vila Prudente, São Paulo",
+      "nome": "Estação Vila Prudente, São Paulo",
+      "lat": -23.5845,
+      "lon": -46.5819,
+      "fonte": "https://veloamobilidade.com.br/estacao/vila-prudente"
+    },
+    {
+      "consulta": "Estação Luz, São Paulo",
+      "nome": "Estação da Luz, Praça da Luz, 1, Bom Retiro, São Paulo",
+      "lat": -23.5351161,
+      "lon": -46.6353906,
+      "fonte": "OpenStreetMap/Photon"
+    },
+    {
+      "consulta": "Estação Brás, São Paulo",
+      "nome": "Brás, Rua Doutor Almeida Lima, São Paulo",
+      "lat": -23.5451136,
+      "lon": -46.6163224,
+      "fonte": "OpenStreetMap/Photon"
+    },
+    {
+      "consulta": "Estação Osasco, Osasco",
+      "nome": "Estação Osasco, Osasco",
+      "lat": -23.52783,
+      "lon": -46.77592,
+      "fonte": "https://mapcarta.com/pt/N184047839"
+    },
+    {
+      "consulta": "Estação Carapicuíba, Carapicuíba",
+      "nome": "Estação Carapicuíba - Linha 8 (Diamante), Rua Max Zendrom, Centro, Carapicuíba, São Paulo",
+      "lat": -23.5186274,
+      "lon": -46.8356928,
+      "fonte": "OpenStreetMap/Photon"
+    },
+    {
+      "consulta": "Terminal Rodoviário de Embu Guaçu, Embu-Guaçu",
+      "nome": "Terminal Rodoviário de Embu Guaçu, Embu-Guaçu",
+      "lat": -23.83233,
+      "lon": -46.81776,
+      "fonte": "https://mapcarta.com/pt/W540101749"
+    },
+    {
+      "consulta": "Largo 21 de Abril, Embu das Artes",
+      "nome": "Largo 21 de Abril, Centro Histórico, Embu das Artes, São Paulo",
+      "lat": -23.6496463,
+      "lon": -46.8527447,
+      "fonte": "OpenStreetMap/Photon"
+    },
+    {
+      "consulta": "Terminal Campo Limpo, São Paulo",
+      "nome": "Terminal Campo Limpo, Campo Limpo, São Paulo",
+      "lat": -23.6309939,
+      "lon": -46.7736192,
+      "fonte": "OpenStreetMap/Photon"
+    },
+    {
+      "consulta": "Estação Trianon-Masp, São Paulo",
+      "nome": "Trianon-Masp, Ciclovia da Avenida Paulista, Paraíso, São Paulo",
+      "lat": -23.5633121,
+      "lon": -46.6542028,
+      "fonte": "OpenStreetMap/Photon"
+    },
+    {
+      "consulta": "Terminal Capelinha, São Paulo",
+      "nome": "Terminal Capelinha, Estrada de Itapecerica, Capão Redondo, São Paulo",
+      "lat": -23.6547903,
+      "lon": -46.7612332,
+      "fonte": "OpenStreetMap/Photon"
+    },
+    {
+      "consulta": "Estação Consolação, São Paulo",
+      "nome": "Estação Consolação, São Paulo",
+      "lat": -23.5577778,
+      "lon": -46.6605556,
+      "fonte": "https://pt.wikipedia.org/wiki/Esta%C3%A7%C3%A3o_Consola%C3%A7%C3%A3o"
+    }
+  ]
+}

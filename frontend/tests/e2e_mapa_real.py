@@ -1,5 +1,6 @@
-"""E2E web com serviços reais, sem interceptação, mocks ou coordenadas fixas.
-Pontos públicos; geocodificação pelo formulário. Executar em CI isolada.
+"""E2E web com roteamento e mapas reais, sem interceptação ou mocks.
+Geocodificação pelo formulário: Photon ou catálogo de pontos públicos previamente consultados.
+O resultado explicita a fonte; catálogo não comprova disponibilidade ao vivo do Photon.
 Não é homologação de horários independentes nem garantia de disponibilidade.
 """
 import json
@@ -42,11 +43,16 @@ def escolher(page, campo, consulta, nomes):
         entrada.fill("")
         page.wait_for_timeout(5000)
     assert r.ok,(r.status,dados)
+    modo = dados.get("modo", "photon")
+    assert modo in {"photon", "photon_alternativo", "catalogo_local"}, dados
+    print(f"Geocodificação: {modo} ({dados.get('fonte')})",flush=True)
     candidatos=dados.get("resultados",[])
     prefixos=tuple(normalizar(n) for n in nomes)
     ponto=next((p for p in candidatos if any(normalizar(p["nome"]).split(",")[0]==n or
                   normalizar(p["nome"]).split(",")[0].startswith(n+" - ") for n in prefixos)),None)
-    assert ponto is not None, f"Photon não retornou o ponto solicitado: {consulta}: {candidatos}"
+    assert ponto is not None, f"Geocodificação não retornou o ponto solicitado: {consulta}: {candidatos}"
+    if modo == "catalogo_local":
+        assert ponto.get("data_consulta") and ponto.get("fonte"), ponto
     page.get_by_role("button",name="Selecionar "+ponto["nome"],exact=True).click(timeout=15000)
     expect(entrada).to_have_value(ponto["nome"])
     return {"consulta":consulta,"selecionado":ponto,"resposta":dados}
@@ -111,7 +117,7 @@ def executar(browser,nome,viewport,origem,destino,modal):
             rede.append({"url":r.url,"status":r.status,"tipo":r.request.resource_type})
     page.on("response",registrar)
     page.on("requestfailed",lambda r:falhas.append({"url":r.url,"erro":r.failure}) if r.url.startswith(API) or "openfreemap.org" in r.url or "unpkg.com/maplibre-gl" in r.url else None)
-    e={"viewport":viewport,"consultado_em":datetime.now(timezone.utc).isoformat(),"modo":"real_sem_interceptacao","status":"falha"}
+    e={"viewport":viewport,"consultado_em":datetime.now(timezone.utc).isoformat(),"modo":"roteamento_real_sem_interceptacao","status":"falha"}
     try:
         buscar=abrir_planejador(page, BASE)
         mapa=page.get_by_test_id("mapa-real")
