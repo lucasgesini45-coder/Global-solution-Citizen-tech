@@ -19,11 +19,11 @@
         "Como fazer uma consulta de trajeto",
         "Preciso colocar a hora de partida para calcular a rota?"
       ],
-      "resposta": "Nesta versão, você informa o ponto de partida e o destino, digitando ou usando a localização, e o horário de partida; a rota é calculada a partir desses dados.",
-      "status_funcionalidade": "parcial",
+      "resposta": "Informe a origem e o destino por endereço, mapa ou localização atual e escolha o transporte e as preferências para calcular o trajeto.",
+      "status_funcionalidade": "implementada",
       "fontes_no_repositorio": [
-        "backend/src/rotas_api.py",
-        "frontend/app/index.tsx"
+        "frontend/app/projeto.tsx",
+        "backend/src/enderecos_api.py"
       ],
       "revisada_pela_equipe": false
     },
@@ -45,11 +45,11 @@
         "O que o mapa do aplicativo faz?",
         "Clicar no mapa define o destino?"
       ],
-      "resposta": "Ainda não está disponível nesta versão: escolher origem ou destino clicando no mapa. Por enquanto, o mapa mostra os endereços pesquisados e o traçado da rota; use a busca por endereço.",
-      "status_funcionalidade": "planejada",
+      "resposta": "Use os controles de seleção de origem ou destino no mapa e clique no ponto desejado.",
+      "status_funcionalidade": "implementada",
       "fontes_no_repositorio": [
-        "frontend/components/MapaPreview.web.tsx",
-        "frontend/app/index.tsx"
+        "frontend/app/projeto.tsx",
+        "frontend/components/MapaPreview.web.tsx"
       ],
       "revisada_pela_equipe": false
     },
@@ -71,11 +71,11 @@
         "Como definir a origem digitando o local",
         "Preciso escrever o endereço completo na busca?"
       ],
-      "resposta": "Digite rua, número, bairro ou estação no campo de busca e escolha uma das sugestões automáticas para definir a origem ou o destino.",
+      "resposta": "Digite rua, número, bairro ou estação no campo de busca e escolha uma das sugestões para definir a origem ou o destino.",
       "status_funcionalidade": "implementada",
       "fontes_no_repositorio": [
         "backend/src/enderecos_api.py",
-        "frontend/app/index.tsx"
+        "frontend/app/projeto.tsx"
       ],
       "revisada_pela_equipe": false
     },
@@ -97,11 +97,11 @@
         "O que vem em cada cartão de rota?",
         "Onde vejo o tempo total da viagem?"
       ],
-      "resposta": "Nesta versão, o app mostra até 3 rotas recomendadas, cada uma com tempo total, espera, caminhada, baldeações e custo estimado.",
-      "status_funcionalidade": "parcial",
+      "resposta": "O planejador apresenta alternativas, tempo, caminhada, baldeações, etapas e tarifa quando conhecida. Compare as opções no planejamento econômico; os dados dependem da cobertura do provedor.",
+      "status_funcionalidade": "implementada",
       "fontes_no_repositorio": [
-        "backend/src/rotas/ranking.py",
-        "backend/src/rotas/recomendar.py"
+        "frontend/app/projeto.tsx",
+        "frontend/components/ViagemEconomia.tsx"
       ],
       "revisada_pela_equipe": false
     },
@@ -123,10 +123,11 @@
         "A parada fica longe demais e não gerou rota, por quê?",
         "O app inventa rota quando não existe linha?"
       ],
-      "resposta": "Quando nenhuma rota é encontrada, o app explica o motivo em vez de inventar um trajeto, por exemplo: sem serviço no horário, local fora da área piloto ou parada além do limite de caminhada.",
+      "resposta": "Revise a origem, o destino e o transporte selecionado. Se não houver trajeto disponível, tente outro transporte ou consulte a operadora.",
       "status_funcionalidade": "implementada",
       "fontes_no_repositorio": [
-        "backend/src/rotas/recomendar.py"
+        "backend/src/enderecos_api.py",
+        "frontend/app/projeto.tsx"
       ],
       "revisada_pela_equipe": false
     },
@@ -148,11 +149,11 @@
         "O app calcula o valor da passagem?",
         "Como ver o gasto total de uma rota"
       ],
-      "resposta": "Nesta versão, cada rota calculada traz o custo estimado da viagem e indica se a tarifa foi validada.",
-      "status_funcionalidade": "parcial",
+      "resposta": "O planejador e a aba Planejamento econômico mostram a tarifa quando confirmada pelo motor. Valores condicionados ou desconhecidos aparecem identificados.",
+      "status_funcionalidade": "implementada",
       "fontes_no_repositorio": [
-        "backend/src/rotas_api.py",
-        "backend/src/rotas/contratos.py"
+        "frontend/app/projeto.tsx",
+        "backend/src/rotas/tarifas_reais.py"
       ],
       "revisada_pela_equipe": false
     },
@@ -174,10 +175,10 @@
         "Que aviso é esse de tarifa não validada para a combinação de linhas?",
         "O que acontece quando não existe regra de tarifa cadastrada?"
       ],
-      "resposta": "Tarifa não confirmada significa que ainda não há regra tarifária validada para aquela combinação de linhas; nesse caso o custo aparece como indefinido, nunca como zero ou gratuito.",
+      "resposta": "Tarifa não confirmada indica que faltam dados ou regras suficientes para calcular o total. Valor desconhecido não significa viagem gratuita.",
       "status_funcionalidade": "implementada",
       "fontes_no_repositorio": [
-        "backend/src/rotas/tarifas.py"
+        "backend/src/rotas/tarifas_reais.py"
       ],
       "revisada_pela_equipe": false
     },
@@ -199,10 +200,11 @@
         "A integração vale para ônibus, metrô e trem?",
         "Como as regras de integração influenciam o custo"
       ],
-      "resposta": "O app calcula integrações entre ônibus, metrô e trem usando regras cadastradas por operador, considerando a janela de tempo e a sequência de embarques; sem regra validada, a tarifa fica não confirmada.",
+      "resposta": "O motor usa regras de integração por operador, perfil, pagamento e horários quando há dados suficientes. Confira as condições exibidas e confirme com a operadora.",
       "status_funcionalidade": "implementada",
       "fontes_no_repositorio": [
-        "backend/src/rotas/tarifas.py"
+        "backend/src/rotas/tarifas_reais.py",
+        "backend/src/rotas/integracoes_artesp.py"
       ],
       "revisada_pela_equipe": false
     },
@@ -224,11 +226,11 @@
         "Quero ver só rotas que cabem no meu bolso, como faço?",
         "O teto de custo remove alguma rota da lista?"
       ],
-      "resposta": "Nesta versão, você pode definir um teto de gastos nas preferências da busca; rotas com custo confirmado acima do limite são descartadas, e rotas com tarifa não confirmada continuam na análise.",
-      "status_funcionalidade": "parcial",
+      "resposta": "Ainda não está disponível nesta versão: definir um teto de gastos no planejador real. Use a aba Planejamento econômico para comparar tarifas conhecidas e tempos de viagem.",
+      "status_funcionalidade": "planejada",
       "fontes_no_repositorio": [
-        "backend/src/rotas/ranking.py",
-        "backend/src/rotas/contratos.py"
+        "frontend/app/projeto.tsx",
+        "frontend/components/ViagemEconomia.tsx"
       ],
       "revisada_pela_equipe": false
     },
@@ -250,11 +252,11 @@
         "Aceita cartão de crédito para a passagem?",
         "Onde faço a compra do bilhete único pelo app?"
       ],
-      "resposta": "Ainda não está disponível nesta versão: compra de bilhetes ou pagamento de passagens. O app funciona apenas como orientador e planejador de viagens.",
+      "resposta": "Ainda não está disponível nesta versão: compra de bilhetes ou pagamento de passagens. O aplicativo orienta e planeja viagens.",
       "status_funcionalidade": "planejada",
       "fontes_no_repositorio": [
         "README.md",
-        "frontend/app/index.tsx"
+        "frontend/app/projeto.tsx"
       ],
       "revisada_pela_equipe": false
     },
@@ -276,11 +278,12 @@
         "Como o app trata o histórico de pesquisas?",
         "Quanto tempo as rotas pesquisadas ficam registradas?"
       ],
-      "resposta": "Nesta versão, as buscas ficam salvas em um banco de dados local, ligadas a um identificador anônimo de sessão, sem dados pessoais, por até 90 dias.",
-      "status_funcionalidade": "parcial",
+      "resposta": "O planejador real não oferece um histórico persistente de buscas do usuário nesta versão. O laboratório possui mecanismos separados de histórico; isso não significa que as buscas reais sejam gravadas nele.",
+      "status_funcionalidade": "implementada",
       "fontes_no_repositorio": [
-        "backend/src/rotas/historico.py",
-        "backend/src/rotas/config.py"
+        "frontend/app/projeto.tsx",
+        "backend/src/enderecos_api.py",
+        "backend/src/rotas/historico.py"
       ],
       "revisada_pela_equipe": false
     },
@@ -302,10 +305,11 @@
         "Como zerar o histórico do aplicativo?",
         "Existe opção de apagar os registros salvos?"
       ],
-      "resposta": "Nesta versão, o sistema tem uma rotina interna que apaga todos os registros de uma sessão, mas ainda não existe um botão para isso na interface do app.",
-      "status_funcionalidade": "parcial",
+      "resposta": "Ainda não está disponível nesta versão: gerenciamento de histórico persistente de buscas na interface do planejador real. Não há histórico de buscas do usuário exposto nessa interface.",
+      "status_funcionalidade": "planejada",
       "fontes_no_repositorio": [
-        "backend/src/rotas/historico.py"
+        "frontend/app/projeto.tsx",
+        "backend/src/enderecos_api.py"
       ],
       "revisada_pela_equipe": false
     },
@@ -327,11 +331,10 @@
         "Tenho que me cadastrar antes de consultar?",
         "O app rastreia onde eu estou?"
       ],
-      "resposta": "Nesta versão, você pode informar origem e destino digitando, sem precisar usar o GPS; o histórico guarda apenas um identificador anônimo de sessão, sem dados pessoais.",
-      "status_funcionalidade": "parcial",
+      "resposta": "Você pode informar origem e destino por endereço ou pelo mapa sem ativar o GPS. A localização atual é opcional e depende de permissão.",
+      "status_funcionalidade": "implementada",
       "fontes_no_repositorio": [
-        "frontend/app/index.tsx",
-        "backend/src/rotas/historico.py"
+        "frontend/app/projeto.tsx"
       ],
       "revisada_pela_equipe": false
     },
@@ -378,10 +381,11 @@
         "A conversa com o assistente é armazenada?",
         "Existe registro do que eu pergunto aqui?"
       ],
-      "resposta": "Não. O assistente não guarda as perguntas que você faz: elas são respondidas na hora e não são gravadas em banco, arquivo ou log.",
+      "resposta": "O assistente atual não possui gravação persistente das perguntas no banco de histórico. A conversa fica na interface durante o uso; evite compartilhar dados pessoais.",
       "status_funcionalidade": "implementada",
       "fontes_no_repositorio": [
-        "backend/src/assistente/previsao.py"
+        "backend/src/agente_api.py",
+        "frontend/app/projeto.tsx"
       ],
       "revisada_pela_equipe": false
     }
