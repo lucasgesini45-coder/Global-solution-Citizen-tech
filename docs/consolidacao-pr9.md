@@ -17,3 +17,6 @@ Instalar backend/requirements.txt. Executar `python -m pytest backend/tests -v`;
 
 ## Correção de teclado
 A tentativa de sintetizar clique após Espaço não passou na CI. A versão web dos nove controles de seleção (checkbox e tab) agora usa um botão HTML com papel ARIA, estado acessível, disabled e foco visível. Android/iOS mantêm Pressable. O E2E verifica o elemento real, Espaço, Enter, repetição, clique, alerta e ausência de rota indevida. Não confundir Chromium mobile com homologação em dispositivo físico.
+
+## Conversão segura de estilos web
+O controle HTML recebe somente as propriedades CSS explícitas utilizadas pelos nove controles atuais. Dimensões são normalizadas para número finito ou string; valores animados e símbolos são descartados. Não há cast amplo de ViewStyle para CSSProperties. Pré-validação isolada deve passar em TypeScript, export Expo, backend, PostgreSQL e Chromium desktop/mobile, incluindo foco, repetição de tecla, perda de foco, estado desabilitado e mudança de abas.

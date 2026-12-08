@@ -100,11 +100,12 @@ def executar(browser, nome, viewport):
         expect(sem_escadas).not_to_be_checked()
         sem_escadas.focus()
         expect(sem_escadas).to_be_focused()
+        expect(sem_escadas).to_have_css("outline-width", "3px")
         sem_escadas.press("Space")
         expect(sem_escadas).to_be_checked()
         expect(detalhe).to_have_count(0)
         buscar.click()
-        expect(page.get_by_role("alert")).to_contain_text("Nenhuma rota foi recomendada.")
+        expect(page.get_by_role("alert").filter(has_text="Nenhuma rota foi recomendada.")).to_be_visible()
         assert pedidos[-1]["evitar_escadas"] is True
         expect(detalhe).to_have_count(0)
         # Enter usa a ativação nativa do botão HTML.
@@ -121,7 +122,20 @@ def executar(browser, nome, viewport):
         sem_escadas.click()
         expect(sem_escadas).not_to_be_checked()
         print(f"PASS {nome}: exigência sem escadas, Espaço, Enter, repetição, clique e alerta",flush=True)
-        page.get_by_role("checkbox",name="Priorizar menos caminhada").click()
+        menos_caminhada=page.get_by_role("checkbox",name="Priorizar menos caminhada")
+        expect(menos_caminhada).not_to_be_checked()
+        menos_caminhada.press("Space")
+        expect(menos_caminhada).to_be_checked()
+        # Se o foco mudar antes de soltar Espaço, não alternar o estado.
+        sem_escadas.focus()
+        page.keyboard.down("Space")
+        menos_caminhada.focus()
+        page.keyboard.up("Space")
+        expect(sem_escadas).not_to_be_checked()
+        expect(menos_caminhada).to_be_checked()
+        consentimento=page.get_by_role("checkbox",name="Autorizar histórico por 30 dias")
+        expect(consentimento).to_be_disabled()
+        expect(consentimento).not_to_be_checked()
         expect(detalhe).to_have_count(0)
         estado["modo"]="atrasado"
         buscar.click()
@@ -154,6 +168,12 @@ def executar(browser, nome, viewport):
         page.get_by_label("Inverter origem e destino").click()
         expect(page.get_by_label("ORIGEM",exact=True)).to_have_value(DESTINO["nome"])
         expect(page.get_by_label("DESTINO",exact=True)).to_have_value(ORIGEM["nome"])
+        aba_horarios=page.get_by_role("tab",name="Horários dos ônibus")
+        aba_horarios.press("Enter")
+        expect(aba_horarios).to_have_attribute("aria-selected","true")
+        aba_planejar=page.get_by_role("tab",name="Planejar trajeto")
+        aba_planejar.press("Space")
+        expect(aba_planejar).to_have_attribute("aria-selected","true")
         assert not erros,erros
         largura=page.evaluate("({scroll:document.documentElement.scrollWidth,client:document.documentElement.clientWidth})")
         assert largura["scroll"]<=largura["client"]+1,largura
