@@ -11,7 +11,7 @@ permissions:
 jobs:
   mapa-real:
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -38,6 +38,8 @@ jobs:
           CITIZEN_MODO: desenvolvimento
           CITIZEN_DB: /tmp/citizen-mapa-real.sqlite
           ORS_API_KEY: ''
+          PHOTON_API_URL: ${{ vars.PHOTON_API_URL }}
+          PHOTON_FALLBACK_URL: ${{ vars.PHOTON_FALLBACK_URL }}
         run: |
           mkdir -p evidencias-frontend-real
           python -m uvicorn backend.src.api:app --host 127.0.0.1 --port 8000 > evidencias-frontend-real/backend.log 2>&1 &
@@ -53,6 +55,8 @@ jobs:
           status=0
           python frontend/tests/e2e_mapa_real.py || status=1
           python frontend/tests/e2e_h12.py || status=1
+          # Registrar indisponibilidade mesmo quando o catálogo local permite a viagem.
+          grep -E 'Provedor (Photon|Transitous|OpenRouteService): falha de conexão' evidencias-frontend-real/backend.log || true
           exit "$status"
       - uses: actions/upload-artifact@v4
         if: always()

@@ -10,7 +10,7 @@ permissions:
 jobs:
   navegador:
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -28,10 +28,12 @@ jobs:
           npm ci
           npx tsc --noEmit
           npx expo export --platform web --output-dir dist
+      - name: Instalar Playwright
+        run: python -m pip install playwright==1.52.0
+      - name: Instalar dependências do Chromium
+        run: python -m playwright install-deps chromium
       - name: Instalar Chromium
-        run: |
-          python -m pip install playwright==1.52.0
-          python -m playwright install --with-deps chromium
+        run: python -m playwright install chromium
       - name: Testar fluxo de transporte e capturar interface
         run: |
           python -m http.server 4173 --bind 127.0.0.1 --directory frontend/dist > /tmp/citizen-web.log 2>&1 &

@@ -6,6 +6,7 @@ import re
 import traceback
 from pathlib import Path
 from playwright.sync_api import sync_playwright, expect
+from navegacao import abrir_planejador
 
 BASE = os.environ.get("CITIZEN_WEB_URL", "http://127.0.0.1:4173")
 PASTA = Path("evidencias-frontend")
@@ -57,9 +58,7 @@ def executar(browser, nome, viewport):
         r.fulfill(json={**opcoes[0],"alternativas":opcoes},headers=headers)
     page.route("http://127.0.0.1:8000/**",api)
     try:
-        page.goto(BASE.rstrip("/") + "/projeto",wait_until="domcontentloaded",timeout=60000)
-        buscar=page.get_by_role("button",name="Encontrar trajeto")
-        expect(buscar).to_be_visible(timeout=30000)
+        buscar=abrir_planejador(page, BASE)
         page.screenshot(path=str(PASTA/f"{nome}-01-inicial.png"),full_page=True)
         buscar.click()
         expect(page.get_by_text("Selecione um endereço sugerido nos dois campos",exact=False)).to_be_visible()

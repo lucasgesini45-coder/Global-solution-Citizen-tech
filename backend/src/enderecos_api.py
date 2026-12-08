@@ -7,9 +7,14 @@ from __future__ import annotations
 
 import json
 from datetime import datetime
+import logging
 import math
 import os
+import socket
+import ssl
 import time
+import unicodedata
+from pathlib import Path
 from collections import OrderedDict
 from threading import Lock
 from urllib.error import HTTPError, URLError
@@ -20,7 +25,10 @@ from fastapi import APIRouter, HTTPException, Query
 from pydantic import BaseModel, Field
 
 router = APIRouter(tags=["Endereços e rotas reais"])
-PHOTON_URL = os.getenv("PHOTON_API_URL", "https://photon.komoot.io/api").strip()
+PHOTON_URL = os.getenv("PHOTON_API_URL", "").strip() or "https://photon.komoot.io/api"
+PHOTON_FALLBACK_URL = os.getenv("PHOTON_FALLBACK_URL", "").strip()
+CATALOGO_PONTOS = Path(__file__).resolve().parents[1] / "data" / "pontos_publicos.json"
+logger = logging.getLogger(__name__)
 ORS_URL = "https://api.openrouteservice.org/v2/directions/foot-walking/geojson"
 AGENTE = "CitizenMobilidadeFIAP/0.2 (prototipo-academico)"
 _lock = Lock()
@@ -33,8 +41,23 @@ _cache_lock = Lock()
 _cache_enderecos: OrderedDict[str, tuple[float, list[dict]]] = OrderedDict()
 
 
+def _tipo_falha_conexao(exc: BaseException) -> str:
+    # URLError pode encapsular DNS, timeout e TLS. Não registrar a exceção
+    # textual, URL, parâmetros, cabeçalhos ou o endereço pesquisado.
+    causa = exc.reason if isinstance(exc, URLError) else exc
+    if isinstance(causa, socket.gaierror):
+        return "dns"
+    if isinstance(causa, ssl.SSLError):
+        return "tls"
+    if isinstance(causa, TimeoutError):
+        return "timeout"
+    if isinstance(causa, ConnectionError):
+        return "conexao"
+    return "rede"
+
+
 def _json_http(url: str, *, payload: dict | None = None, headers: dict | None = None, max_bytes: int = 400_000) -> dict:
-    provedor = "Transitous" if "transitous.org" in url else "Photon"
+    provedor = "Transitous" if "transitous.org" in url else "OpenRouteService" if url.startswith(ORS_URL) else "Photon"
     body = json.dumps(payload).encode("utf-8") if payload is not None else None
     h = {"User-Agent": AGENTE, "Accept": "application/json"}
     if body is not None:
@@ -73,10 +96,12 @@ def _json_http(url: str, *, payload: dict | None = None, headers: dict | None = 
                     pass
             raise HTTPException(status_code=503, detail=f"{provedor} rejeitou a busca (HTTP {exc.code}).{detalhe} Tente novamente ou marque os pontos diretamente no mapa.") from exc
         except (URLError, TimeoutError, OSError) as exc:
+            logger.warning("Provedor %s: falha de conexão (%s), tentativa %d/%d",
+                           provedor, _tipo_falha_conexao(exc), indice + 1, tentativas)
             if indice + 1 < tentativas:
                 time.sleep(1)
                 continue
-            raise HTTPException(status_code=503, detail=f"Não foi possível conectar ao {provedor}. Verifique a internet do computador onde roda o backend.") from exc
+            raise HTTPException(status_code=503, detail=f"Não foi possível conectar ao {provedor}. Tente novamente em instantes ou marque os pontos diretamente no mapa.") from exc
         except (ValueError, UnicodeError) as exc:
             raise HTTPException(status_code=503, detail=f"O serviço {provedor} respondeu com dados inválidos.") from exc
     raise HTTPException(status_code=503, detail="Busca de endereços indisponível.")
@@ -91,8 +116,29 @@ def _buscar_cache(consulta: str) -> list[dict]:
         if consulta in _cache_enderecos:
             _cache_enderecos.move_to_end(consulta)
             return _cache_enderecos[consulta][1]
-    resultados = _consultar_photon(consulta)
-    ttl = CACHE_TTL_SEGUNDOS if resultados else CACHE_VAZIO_TTL_SEGUNDOS
+    try:
+        resultados = _consultar_photon(consulta)
+    except HTTPException as exc:
+        if exc.status_code != 503:
+            raise
+        resultados = []
+        causa = exc.__cause__
+        # Não contornar HTTP 429, nem enviar uma requisição inválida a outro serviço.
+        transitoria = (isinstance(causa, HTTPError) and causa.code in (502, 503, 504)) or (
+            not isinstance(causa, HTTPError) and isinstance(causa, (URLError, TimeoutError, OSError))
+        )
+        if transitoria and PHOTON_FALLBACK_URL and PHOTON_FALLBACK_URL != PHOTON_URL:
+            try:
+                resultados = _consultar_photon(consulta, PHOTON_FALLBACK_URL)
+            except HTTPException as secundario:
+                if secundario.status_code != 503:
+                    raise
+        if not resultados:
+            resultados = _buscar_pontos_publicos(consulta)
+        if not resultados:
+            raise
+    degradado = any(p.get("modo") == "catalogo_local" for p in resultados)
+    ttl = CACHE_TTL_SEGUNDOS if resultados and not degradado else CACHE_VAZIO_TTL_SEGUNDOS
     with _cache_lock:
         _cache_enderecos[consulta] = (time.monotonic() + ttl, resultados)
         _cache_enderecos.move_to_end(consulta)
@@ -110,7 +156,37 @@ def _limpar_cache():
 _buscar_cache.cache_clear = _limpar_cache
 
 
-def _consultar_photon(consulta: str) -> list[dict]:
+def _normalizar_ponto(texto: str) -> str:
+    simples = unicodedata.normalize("NFKD", texto.casefold())
+    return " ".join("".join(c if c.isalnum() else " " for c in simples if not unicodedata.combining(c)).split())
+
+
+def _buscar_pontos_publicos(consulta: str) -> list[dict]:
+    """Somente locais públicos previamente registrados, não endereços inventados."""
+    q = _normalizar_ponto(consulta)
+    if len(q) < 4:
+        return []
+    try:
+        base = json.loads(CATALOGO_PONTOS.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return []
+    resultados = []
+    for p in base["pontos"]:
+        # Apenas correspondência exata do nome público ou do nome + município.
+        # Não inferir números de imóveis, bairros ou endereços desconhecidos.
+        nomes = {p["consulta"], p["consulta"].split(",")[0], p["nome"], p["nome"].split(",")[0]}
+        if q not in {_normalizar_ponto(n) for n in nomes}:
+            continue
+        lat, lon = p["lat"], p["lon"]
+        if not (-24.2 <= lat <= -23.0 and -47.4 <= lon <= -45.8):
+            continue
+        resultados.append({"nome": p["nome"], "lat": lat, "lon": lon,
+                           "fonte": p["fonte"], "modo": "catalogo_local",
+                           "data_consulta": base["data_consulta"]})
+    return resultados[:10]
+
+
+def _consultar_photon(consulta: str, url: str | None = None) -> list[dict]:
     global _ultima_busca
     # Somente consultas nao encontradas no cache precisam aguardar o provedor.
     with _lock:
@@ -121,7 +197,7 @@ def _consultar_photon(consulta: str) -> list[dict]:
     # Priorizar compatibilidade com Photon público: q é o único parâmetro necessário.
     # A região de São Paulo é filtrada depois da resposta, no backend.
     params = urlencode({"q": consulta, "limit": 10})
-    dados = _json_http(PHOTON_URL + "?" + params)
+    dados = _json_http((url or PHOTON_URL) + "?" + params)
     resultados = []
     vistos = set()
     for item in dados.get("features", []):
@@ -154,7 +230,8 @@ def _consultar_photon(consulta: str) -> list[dict]:
         if nome and chave not in vistos:
             vistos.add(chave)
             resultados.append({"nome": nome, "lat": lat, "lon": lon,
-                               "fonte": "OpenStreetMap/Photon"})
+                               "fonte": "OpenStreetMap/Photon",
+                               "modo": "photon_alternativo" if url else "photon"})
     return resultados
 
 
@@ -164,7 +241,10 @@ def sugestoes(q: str = Query(min_length=4, max_length=120)):
     consulta = " ".join(q.strip().split())
     if len(consulta) < 4:
         return {"resultados": [], "fonte": "OpenStreetMap/Photon"}
-    return {"resultados": _buscar_cache(consulta), "fonte": "OpenStreetMap/Photon"}
+    resultados = _buscar_cache(consulta)
+    modo = resultados[0].get("modo", "photon") if resultados else "photon"
+    fonte = "Catálogo local de pontos públicos" if modo == "catalogo_local" else "OpenStreetMap/Photon"
+    return {"resultados": resultados, "fonte": fonte, "modo": modo}
 
 
 class Coordenadas(BaseModel):

@@ -54,7 +54,7 @@ def resumo_rota(rota: dict) -> str:
         nome = trecho.get("linha")
         de, para = trecho.get("de", "Origem"), trecho.get("para", "Destino")
         if modo == "WALK":
-            etapas.append(trecho.get("transferencia_interna", {}).get("instrucao") or f"Caminhe de {de} até {para}.")
+            etapas.append((trecho.get("transferencia_interna") or {}).get("instrucao") or f"Caminhe de {de} até {para}.")
         elif modo == "BUS":
             etapas.append(f"Pegue o ônibus {nome or '(linha não informada)'} em {de} e desça em {para}.")
         else:
@@ -83,25 +83,35 @@ def conversar(body: ConversaEntrada):
 
     texto_livre = normalizar(pergunta)
     contexto_pcd = None
-    if re.fullmatch(r"(oi|ola|bom dia|boa tarde|boa noite|tudo bem)[!?. ]*", texto_livre):
+    if re.fullmatch(r"(oi|ola|bom dia|boa tarde|boa noite|tudo bem|e ai)[!?. ]*", texto_livre):
         return resposta_limite("Olá! Posso ajudar com transporte público, rotas, tarifas e acessibilidade em São Paulo. O que você gostaria de saber?", "orientacao_do_app")
-    if re.fullmatch(r"(obrigad[oa]|valeu|entendi|ok|beleza)[!?. ]*", texto_livre):
+    if re.fullmatch(r"((muito )?obrigad[oa]|valeu|entendi|ok|beleza)[!?. ]*", texto_livre):
         return {**resposta_limite("Por nada! Podemos continuar falando sobre sua viagem.", "orientacao_do_app"), "tema_contexto": body.tema_contexto}
     if not bloqueado(pergunta):
         if re.search(r"\b(de graca|sem pagar|passe livre|gratuidade)\b", texto_livre) and re.search(r"\b(cadeirante|pcd|deficiencia)\b", texto_livre):
             contexto_pcd = "gratuidade"
             pergunta = "Como solicitar o Bilhete Único Especial para pessoa com deficiência?"
-        elif body.tema_contexto == "gratuidade_pcd" and re.search(r"\b(documentos?|laudo|formulario)\b", texto_livre):
+        elif body.tema_contexto == "gratuidade_pcd" and re.fullmatch(r"(e |mas |entao )?(quais (sao os )?|que |preciso de |onde (consigo|obtenho) (o |os )?)?(documentos?|laudo|formulario)( (eu )?preciso| (sao )?necessarios| preciso apresentar)?[?!. ]*", texto_livre):
             contexto_pcd = "documentos"
             pergunta = "Como solicitar o Bilhete Único Especial para pessoa com deficiência?"
-        elif body.tema_contexto == "rota" and re.match(r"^(e |mas |prefiro )?(de onibus|de metro|de trem|a pe|sem escadas|com menos caminhada)", texto_livre):
+        elif body.tema_contexto == "rota" and re.fullmatch(r"(e |mas |prefiro )?(de onibus|de metro|de trem|a pe|sem escadas|com menos caminhada|menos caminhada|de onibus e metro|de metro e onibus)[?!. ]*", texto_livre):
             pergunta = "Como ir " + pergunta
+        elif body.tema_contexto == "cartao_comum":
+            continuacoes = (
+                (r"(e |mas |entao )?(a )?(segunda via)( do cartao)?[?!. ]*", "Quanto custa a segunda via do Bilhete Único?"),
+                (r"(e |mas |entao )?(como |onde )?(recarregar|recarrego|a recarga|coloco credito)( o cartao)?[?!. ]*", "Onde recarregar o Bilhete Único Comum?"),
+                (r"(e |mas |entao )?(como )?(emitir|emito|solicitar|a primeira via)[?!. ]*", "Como emitir cartão comum?"),
+            )
+            for padrao, consulta in continuacoes:
+                if re.fullmatch(padrao, texto_livre):
+                    pergunta = consulta
+                    break
         if re.search(r"\belevador\w*\b", texto_livre) and re.search(r"\b(funcionando|quebrado|hoje|agora|operacional)\b", texto_livre):
             return {**resposta_limite("Não tenho acesso ao funcionamento dos elevadores em tempo real. Confirme com a operadora ou a equipe da estação antes de viajar."), "tema_contexto": "acessibilidade"}
 
     # Recusa explícita fora do escopo antes de executar ferramentas de rota.
     # Consultas sobre o próprio aplicativo continuam disponíveis.
-    if bloqueado(pergunta) or (not escopo(pergunta) and not pede_trajeto(pergunta) and not re.search(r"\b(aplicativo|app|planejador|gps|historico|privacidade|orcamento|assistente)\b", normalizar(pergunta))):
+    if bloqueado(pergunta) or (not escopo(pergunta) and not pede_trajeto(pergunta) and not re.search(r"\b(aplicativo|app|planejador|gps|historico|privacidade|orcamento|assistente|planejamento economico)\b", normalizar(pergunta))):
         return resposta_limite("Meu atendimento é exclusivo para transporte público, mobilidade urbana, tarifas, benefícios e acessibilidade.", "fora_escopo")
 
     if pede_trajeto(pergunta) and not re.search(r"\b(como (usar|funciona)|no app|no aplicativo|no planejador)\b", normalizar(pergunta)):
@@ -115,7 +125,8 @@ def conversar(body: ConversaEntrada):
             }
         pergunta_normal = normalizar(pergunta)
         modal_pergunta = (
-            "onibus" if re.search(r"\b(onibus|busao)\b", pergunta_normal) else
+            "onibus" if re.search(r"\b(onibus|busao)\b", pergunta_normal) and not re.search(r"\b(metro|trem)\b", pergunta_normal) else
+            "todos" if re.search(r"\b(onibus|busao)\b", pergunta_normal) and re.search(r"\b(metro|trem)\b", pergunta_normal) else
             "ferroviario" if re.search(r"\b(metro|trem)\b", pergunta_normal) else
             "ape" if re.search(r"\b(a pe|caminhando)\b", pergunta_normal) else body.modal
         )
@@ -128,7 +139,7 @@ def conversar(body: ConversaEntrada):
         except HTTPException as exc:
             return {
                 "resposta": "Não encontrei um itinerário real para esses pontos e esse transporte. Experimente outro modal ou revise os endereços selecionados.",
-                "origem_resposta": "rota_indisponivel", "fontes": [],
+                "origem_resposta": "rota_indisponivel", "tema_contexto": "rota", "fontes": [],
                 "sugestoes": ["Como escolher outro transporte?"],
                 "aviso": str(exc.detail), "rota": None,
             }
@@ -140,8 +151,9 @@ def conversar(body: ConversaEntrada):
 
     # Orientações determinísticas sobre as funcionalidades novas do aplicativo.
     texto = normalizar(pergunta)
-    if re.search(r"\b(app|aplicativo|planejador|assistente|gps)\b", texto):
+    if re.search(r"\b(app|aplicativo|planejador|assistente|gps|planejamento economico)\b", texto):
         ajuda = [
+            (r"\bplanejamento economico\b", "Calcule uma viagem e abra Planejamento econômico para comparar tempo, caminhada e tarifas conhecidas. Valores condicionados ou desconhecidos não são preços confirmados."),
             (r"\b(gps|localizacao)\b.*\b(desativar|desligar|parar)\b|\b(desativar|desligar|parar)\b.*\b(gps|localizacao)\b",
              "Clique em Desativar GPS. A localização deixa de ser monitorada e o trajeto permanece no mapa."),
             (r"\b(gps|localizacao)\b.*\b(ativar|ligar|acompanhar)\b|\b(ativar|ligar)\b.*\b(gps|localizacao)\b",
@@ -170,6 +182,8 @@ def conversar(body: ConversaEntrada):
         tema = ("gratuidade" if re.search(r"\b(gratuidade|passe livre)\b", normalizar(pergunta)) else
                 "cartoes" if re.search(r"\b(cartao|bilhete)\b", normalizar(pergunta)) else
                 "acessibilidade" if re.search(r"\b(acessibilidade|elevador|cadeirante)\b", normalizar(pergunta)) else None)
+        if re.search(r"\b(cartao comum|bilhete unico comum)\b", normalizar(pergunta)) or (body.tema_contexto == "cartao_comum" and pergunta != body.pergunta.strip()):
+            tema = "cartao_comum"
         if resultado["origem_resposta"] in {"documento_oficial", "ambiguo"}:
             return {**resultado, "tema_contexto": tema}
         # Preservar o contrato de resposta verificada do núcleo para consultas
@@ -199,6 +213,8 @@ def conversar(body: ConversaEntrada):
             "origem_resposta": "indisponivel", "fontes": [], "sugestoes": [],
             "aviso": "O modelo local não pôde ser carregado.", "rota": None,
         }
+    if len(pergunta) < 3:
+        return resposta_limite("Digite uma pergunta mais completa sobre mobilidade urbana.")
     p = prever(pergunta, modelo)
     # A base do classificador explica funcionalidades do app, não regras
     # oficiais. Nunca apresentar classificação como fonte de direitos/tarifas.

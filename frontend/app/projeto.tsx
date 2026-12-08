@@ -80,6 +80,7 @@ function CampoEndereco({titulo,valor,mudar,selecionar,escolhido,placeholder}:{
        if(controller.signal.aborted)return;
        setLista(Array.isArray(data.resultados)?data.resultados.filter((p:Endereco)=>Number.isFinite(p.lat)&&Number.isFinite(p.lon)).slice(0,8):[]);
        if(!data.resultados?.length)setMensagem("Nenhum endereço encontrado. Experimente informar rua e bairro ou cidade.");
+       else if(data.modo==="catalogo_local")setMensagem("Busca externa indisponível. Exibindo pontos públicos de referência do catálogo local; confirme a posição no mapa.");
      }catch(e){if(!controller.signal.aborted){setLista([]);setMensagem("Não foi possível acessar a busca em "+API+". Verifique se a API está iniciada.");}}
      finally{if(!controller.signal.aborted)setBuscando(false);}
    },850);
