@@ -23,3 +23,6 @@ GET /agente/historico/status; POST /agente/historico/sessao; POST /agente/histor
 ## Testes
 
 `python -m pytest backend/tests/test_historico_ia.py -v` e `npm ci && npx tsc --noEmit` no frontend. CI PostgreSQL real com serviço isolado valida persistência, isolamento, retenção e exclusão. Não configure CITIZEN_TEST_POSTGRES_URL com banco de produção.
+
+## Operação e falhas da retenção
+O comando `python -m backend.src.historico_ia` retorna código 1 se a URL estiver ausente, a conexão falhar ou a transação não for concluída. Em caso de sucesso retorna 0 e registra apenas a quantidade removida. Configure alerta de falha do job, sem incluir segredos nos logs. As respostas bem-sucedidas de consulta, exclusão e administração usam Cache-Control: no-store. A flag de coleta permanece desativada até provisionar banco durável e confirmar a primeira execução de limpeza. A configuração do status não equivale à saúde do banco.
