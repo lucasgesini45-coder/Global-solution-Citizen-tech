@@ -1,0 +1,65 @@
+name: Monitoramento gratuito - producao
+on:
+  schedule:
+    - cron: '17 12 * * *'
+  workflow_dispatch:
+  push:
+    branches:
+      - qa/monitoramento-gratuito
+permissions:
+  contents: read
+concurrency:
+  group: monitoramento-producao
+  cancel-in-progress: false
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - name: Testes unitarios do monitoramento
+        run: python -m unittest discover -s scripts -p 'test_smoke_producao.py' -v
+      - name: Verificar producao sem persistencia
+        env:
+          CITIZEN_PRODUCTION_URL: https://citizen-tech-mobilidade.onrender.com
+        run: python scripts/smoke_producao.py
+      - name: Resumo operacional
+        if: always()
+        run: |
+          python - <<'PY'
+          import json, os
+          from pathlib import Path
+          path = Path("smoke-producao.json")
+          lines = ["## Rota Viva — diagnóstico de produção", ""]
+          if not path.is_file():
+              lines += ["Relatório indisponível; consulte as etapas e os logs do job."]
+          else:
+              results = json.loads(path.read_text(encoding="utf-8"))
+              lines += ["| Cenário | Resultado | Segundos |", "|---|---|---:|"]
+              for item in results:
+                  lines.append(f"| {item['teste']} | {item['status']} | {item['segundos']} |")
+              for item in results:
+                  if item['teste'] == 'health' and item['status'] == 'PASS':
+                      d = item['detalhe']
+                      if d['tentativas'] > 1:
+                          lines.append(f"\n**Inicialização recuperada:** {d['tentativas']} tentativas; {d['segundos']} s. Ocorrências: {', '.join(d['ocorrencias'])}.")
+                  if item['teste'] == 'geocodificacao' and item['status'] == 'PASS':
+                      if item['detalhe'].get('modo') == 'catalogo_local':
+                          lines.append("\n**Degradação:** geocodificação operou por contingência local.")
+                  if item['teste'] == 'rota_real' and item['status'] == 'PASS':
+                      if item['detalhe'].get('tarifa_status') != 'confirmada':
+                          lines.append("\n**Cobertura tarifária:** tarifa não confirmada no trajeto de teste.")
+              lines.append("\nHistórico: sem gravação de dados. Horários: somente contrato de entrada.")
+          with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as f:
+              f.write("\n".join(lines) + "\n")
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: diagnostico-producao
+          path: smoke-producao.json
+          if-no-files-found: warn
+          retention-days: 7
