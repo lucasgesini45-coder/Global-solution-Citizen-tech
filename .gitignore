@@ -33,3 +33,9 @@ backend/data/citizen.db
 backend/data/citizen.db-wal
 backend/data/citizen.db-shm
 backend/data/gtfs/
+
+# Dados locais de segurança e evidências de campo: não publicar dados brutos.
+*.xlsx
+relatorios_locais/
+relatorios_seguranca/
+coletas_locais/

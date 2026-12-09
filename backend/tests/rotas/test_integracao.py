@@ -167,10 +167,10 @@ def test_t_i09_acessibilidade_gancho_padrao(rede_demo, regras_demo):
         "necessidades": {"acessibilidade": ["sem_degraus"]},
     }
     resp = processar_pedido(pedido, rede_demo, regras_demo)
-    assert resp["n_rotas"] == 3
-    for r in resp["rotas"]:
-        assert r["acessibilidade"] == ACESS_NAO_VERIFICADA
-        assert any("NÃO verificada" in m for m in r["motivos"])
+    assert resp["n_rotas"] == 0
+    assert resp["rotas"] == []
+    assert resp["erro"]["codigo"] == "nenhuma_rota_atende"
+    assert resp["descartes"].get("acessibilidade_nao_confirmada", 0) > 0
 
 
 def test_t_i10_acessibilidade_filtro_m1(rede_demo, regras_demo):
@@ -202,8 +202,9 @@ def test_t_i11_acessibilidade_resposta_desconhecida(rede_demo, regras_demo):
     }
     gancho = lambda rota, nec: "TALVEZ"
     resp = processar_pedido(pedido, rede_demo, regras_demo, verificar_acessibilidade=gancho)
-    for r in resp["rotas"]:
-        assert r["acessibilidade"] == ACESS_NAO_VERIFICADA
+    assert resp["rotas"] == []
+    assert resp["erro"]["codigo"] == "nenhuma_rota_atende"
+    assert resp["descartes"].get("acessibilidade_nao_confirmada", 0) > 0
 
 
 def test_t_i12_acessibilidade_todas_incompativeis(rede_demo, regras_demo):

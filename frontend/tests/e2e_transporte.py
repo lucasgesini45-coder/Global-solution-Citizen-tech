@@ -47,7 +47,11 @@ def executar(browser, nome, viewport):
         if "/enderecos/sugestoes" in req.url:
             ponto=ORIGEM if "Embu" in req.url else DESTINO
             r.fulfill(json={"resultados":[ponto]},headers=headers);return
+        if "/agente/historico/status" in req.url:
+            r.fulfill(json={"disponivel":False,"retencao_dias":30},headers=headers);return
         pedidos.append(req.post_data_json)
+        if pedidos[-1] and pedidos[-1].get("evitar_escadas"):
+            r.fulfill(status=409,json={"detail":"Não foi possível confirmar um percurso sem degraus. Nenhuma rota foi recomendada."},headers=headers);return
         if estado["modo"]=="atrasado":
             pendentes.append(r);return
         if estado["modo"]=="erro":
@@ -91,7 +95,47 @@ def executar(browser, nome, viewport):
         print(f"PASS {nome}: ordenação e seleção de alternativa",flush=True)
         detalhe.scroll_into_view_if_needed()
         page.screenshot(path=str(PASTA/f"{nome}-03-confirmada.png"),full_page=True)
-        page.get_by_role("checkbox",name="Priorizar menos caminhada").click()
+        sem_escadas=page.get_by_role("checkbox",name="Preciso de percurso sem escadas")
+        expect(sem_escadas).to_have_js_property("tagName", "BUTTON")
+        expect(sem_escadas).not_to_be_checked()
+        sem_escadas.focus()
+        expect(sem_escadas).to_be_focused()
+        expect(sem_escadas).to_have_css("outline-width", "3px")
+        sem_escadas.press("Space")
+        expect(sem_escadas).to_be_checked()
+        expect(detalhe).to_have_count(0)
+        buscar.click()
+        expect(page.get_by_role("alert").filter(has_text="Nenhuma rota foi recomendada.")).to_be_visible()
+        assert pedidos[-1]["evitar_escadas"] is True
+        expect(detalhe).to_have_count(0)
+        # Enter usa a ativação nativa do botão HTML.
+        sem_escadas.press("Enter")
+        expect(sem_escadas).not_to_be_checked()
+        # Repetição de tecla não deve alternar várias vezes; só ativa ao soltar.
+        sem_escadas.focus()
+        page.keyboard.down("Space")
+        page.keyboard.down("Space")
+        expect(sem_escadas).not_to_be_checked()
+        page.keyboard.up("Space")
+        expect(sem_escadas).to_be_checked()
+        # Clique continua pelo mesmo onClick nativo.
+        sem_escadas.click()
+        expect(sem_escadas).not_to_be_checked()
+        print(f"PASS {nome}: exigência sem escadas, Espaço, Enter, repetição, clique e alerta",flush=True)
+        menos_caminhada=page.get_by_role("checkbox",name="Priorizar menos caminhada")
+        expect(menos_caminhada).not_to_be_checked()
+        menos_caminhada.press("Space")
+        expect(menos_caminhada).to_be_checked()
+        # Se o foco mudar antes de soltar Espaço, não alternar o estado.
+        sem_escadas.focus()
+        page.keyboard.down("Space")
+        menos_caminhada.focus()
+        page.keyboard.up("Space")
+        expect(sem_escadas).not_to_be_checked()
+        expect(menos_caminhada).to_be_checked()
+        consentimento=page.get_by_role("checkbox",name="Autorizar histórico por 30 dias")
+        expect(consentimento).to_be_disabled()
+        expect(consentimento).not_to_be_checked()
         expect(detalhe).to_have_count(0)
         estado["modo"]="atrasado"
         buscar.click()
@@ -124,6 +168,12 @@ def executar(browser, nome, viewport):
         page.get_by_label("Inverter origem e destino").click()
         expect(page.get_by_label("ORIGEM",exact=True)).to_have_value(DESTINO["nome"])
         expect(page.get_by_label("DESTINO",exact=True)).to_have_value(ORIGEM["nome"])
+        aba_horarios=page.get_by_role("tab",name="Horários dos ônibus")
+        aba_horarios.press("Enter")
+        expect(aba_horarios).to_have_attribute("aria-selected","true")
+        aba_planejar=page.get_by_role("tab",name="Planejar trajeto")
+        aba_planejar.press("Space")
+        expect(aba_planejar).to_have_attribute("aria-selected","true")
         assert not erros,erros
         largura=page.evaluate("({scroll:document.documentElement.scrollWidth,client:document.documentElement.clientWidth})")
         assert largura["scroll"]<=largura["client"]+1,largura

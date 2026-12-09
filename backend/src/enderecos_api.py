@@ -264,8 +264,22 @@ class RotaRealPedido(BaseModel):
     partida: datetime | None = None
 
 
+class AcessibilidadeNaoConfirmada(HTTPException):
+    """Não recomendar um percurso obrigatório sem evidência atual por trecho."""
+    def __init__(self):
+        super().__init__(
+            status_code=409,
+            detail=("Não foi possível confirmar um percurso sem degraus com os dados atuais. "
+                    "Nenhuma rota foi recomendada. Consulte a operadora sobre os acessos e elevadores."),
+            headers={"X-Codigo-Erro": "acessibilidade_nao_confirmada"},
+        )
+
+
 @router.post("/rotas/reais")
 def rota_real(pedido: RotaRealPedido):
+    # Sem fonte operacional validada, nem Transitous nem ORS comprovam esta exigência.
+    if pedido.evitar_escadas:
+        raise AcessibilidadeNaoConfirmada()
     # Roteamento multimodal, com trajetos reais do provedor (sem linhas retas).
     # Import local evita importação circular com os utilitários HTTP deste módulo.
     from .transitous_api import consultar_transitous

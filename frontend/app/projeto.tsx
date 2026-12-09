@@ -1,5 +1,7 @@
 import React, { useEffect, useState, useRef } from "react";
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet,
+import Pressable from "../components/ControlePressionavel";
+import ControleSelecao from "../components/ControleSelecao";
+import { ActivityIndicator, ScrollView, StyleSheet,
  Text as RNText, TextInput, View, Platform, useWindowDimensions } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import * as Location from "expo-location";
@@ -371,6 +373,8 @@ export default function Home(){
        setRegistrosHistorico(null);
      }
      setTemaChat(data.tema_contexto??null);
+     if(versao===versaoRota.current&&!requisicao.current&&data.origem_resposta==="acessibilidade_nao_confirmada"){invalidarRota();setErro(data.resposta);}
+
      if(versao===versaoRota.current&&!requisicao.current&&data.rota && Array.isArray(data.rota.trajeto) && Array.isArray(data.rota.trechos)){
        setAlternativaSelecionada(0);setTodasAlternativas(false);
        setResultado(data.rota);
@@ -395,11 +399,11 @@ export default function Home(){
      <Text style={[v.navBrand,mobile&&v.navBrandMobile]}>Citizen Tech <Text style={v.navBrandAccent}>Mobilidade Urbana</Text></Text>
      <View style={[v.navTabs,mobile&&v.navTabsMobile]}>
        <Pressable onPress={()=>{setGpsAtivo(false);router.replace("/");}} style={v.navTab} accessibilityRole="button"><Icone name="arrow-back-outline" size={17} color="#0069d2"/><Text style={v.navTabText}>Página inicial</Text></Pressable>
-       <Pressable onPress={()=>setAba("horarios")} style={[v.navTab,aba==="horarios"&&v.navActive]} accessibilityRole="tab" accessibilityState={{selected:aba==="horarios"}}><Icone name="time-outline" size={17} color={aba==="horarios"?"#0069d2":"#64748b"}/><Text style={[v.navTabText,aba==="horarios"&&v.navActiveText]}>Horários dos ônibus</Text></Pressable>
-       <Pressable onPress={()=>setAba("viagem")} style={[v.navTab,aba==="viagem"&&v.navActive]} accessibilityRole="tab" accessibilityState={{selected:aba==="viagem"}}><Icone name="navigate-outline" size={17} color={aba==="viagem"?"#0069d2":"#64748b"}/><Text style={[v.navTabText,aba==="viagem"&&v.navActiveText]}>Assistente de viagem</Text></Pressable>
-       <Pressable onPress={()=>setAba("economia")} style={[v.navTab,aba==="economia"&&v.navActive]} accessibilityRole="tab" accessibilityState={{selected:aba==="economia"}}><Icone name="wallet-outline" size={17} color={aba==="economia"?"#0069d2":"#64748b"}/><Text style={[v.navTabText,aba==="economia"&&v.navActiveText]}>Planejamento econômico</Text></Pressable>
-       <Pressable onPress={()=>setAba("planejar")} style={[v.navTab,aba==="planejar"&&v.navActive]} accessibilityRole="tab" accessibilityState={{selected:aba==="planejar"}}><Icone name="navigate-outline" size={17} color={aba==="planejar"?"#0069d2":"#64748b"}/><Text style={[v.navTabText,aba==="planejar"&&v.navActiveText]}>Planejar trajeto</Text></Pressable>
-       <Pressable onPress={()=>setAba("metro")} style={[v.navTab,aba==="metro"&&v.navActive]} accessibilityRole="tab" accessibilityState={{selected:aba==="metro"}}><Icone name="train-outline" size={17} color={aba==="metro"?"#0069d2":"#64748b"}/><Text style={[v.navTabText,aba==="metro"&&v.navActiveText]}>Mapa do metrô</Text></Pressable>
+       <ControleSelecao onPress={()=>setAba("horarios")} style={[v.navTab,aba==="horarios"&&v.navActive]} accessibilityRole="tab" accessibilityState={{selected:aba==="horarios"}}><Icone name="time-outline" size={17} color={aba==="horarios"?"#0069d2":"#64748b"}/><Text style={[v.navTabText,aba==="horarios"&&v.navActiveText]}>Horários dos ônibus</Text></ControleSelecao>
+       <ControleSelecao onPress={()=>setAba("viagem")} style={[v.navTab,aba==="viagem"&&v.navActive]} accessibilityRole="tab" accessibilityState={{selected:aba==="viagem"}}><Icone name="navigate-outline" size={17} color={aba==="viagem"?"#0069d2":"#64748b"}/><Text style={[v.navTabText,aba==="viagem"&&v.navActiveText]}>Assistente de viagem</Text></ControleSelecao>
+       <ControleSelecao onPress={()=>setAba("economia")} style={[v.navTab,aba==="economia"&&v.navActive]} accessibilityRole="tab" accessibilityState={{selected:aba==="economia"}}><Icone name="wallet-outline" size={17} color={aba==="economia"?"#0069d2":"#64748b"}/><Text style={[v.navTabText,aba==="economia"&&v.navActiveText]}>Planejamento econômico</Text></ControleSelecao>
+       <ControleSelecao onPress={()=>setAba("planejar")} style={[v.navTab,aba==="planejar"&&v.navActive]} accessibilityRole="tab" accessibilityState={{selected:aba==="planejar"}}><Icone name="navigate-outline" size={17} color={aba==="planejar"?"#0069d2":"#64748b"}/><Text style={[v.navTabText,aba==="planejar"&&v.navActiveText]}>Planejar trajeto</Text></ControleSelecao>
+       <ControleSelecao onPress={()=>setAba("metro")} style={[v.navTab,aba==="metro"&&v.navActive]} accessibilityRole="tab" accessibilityState={{selected:aba==="metro"}}><Icone name="train-outline" size={17} color={aba==="metro"?"#0069d2":"#64748b"}/><Text style={[v.navTabText,aba==="metro"&&v.navActiveText]}>Mapa do metrô</Text></ControleSelecao>
      </View>
      <Text style={v.navMeta}>Global Solution · 2026</Text>
    </View>
@@ -444,15 +448,15 @@ export default function Home(){
            </View>
            <View style={{marginTop:15,gap:9}}>
              <Text style={{fontSize:12,fontWeight:"600",color:"#445b74"}}>Preferências de mobilidade</Text>
-             <Pressable onPress={()=>{setMenosCaminhada(x=>!x);invalidarRota();}} accessibilityRole="checkbox" accessibilityState={{checked:menosCaminhada}} style={{flexDirection:"row",alignItems:"center",gap:9,minHeight:35}}>
+             <ControleSelecao onPress={()=>{setMenosCaminhada(x=>!x);invalidarRota();}} accessibilityRole="checkbox" accessibilityState={{checked:menosCaminhada}} style={{flexDirection:"row",alignItems:"center",gap:9,minHeight:35}}>
                <Icone name={menosCaminhada?"checkbox":"square-outline"} size={20} color="#0069d2"/>
                <Text style={{color:"#425a73",fontSize:12}}>Priorizar menos caminhada</Text>
-             </Pressable>
-             <Pressable onPress={()=>{setEvitarEscadas(x=>!x);invalidarRota();}} accessibilityRole="checkbox" accessibilityState={{checked:evitarEscadas}} style={{flexDirection:"row",alignItems:"center",gap:9,minHeight:35}}>
+             </ControleSelecao>
+             <ControleSelecao onPress={()=>{setEvitarEscadas(x=>!x);invalidarRota();}} accessibilityLabel="Preciso de percurso sem escadas" accessibilityRole="checkbox" accessibilityState={{checked:evitarEscadas}} style={{flexDirection:"row",alignItems:"center",gap:9,minHeight:35}}>
                <Icone name={evitarEscadas?"checkbox":"square-outline"} size={20} color="#0069d2"/>
                <Text style={{color:"#425a73",fontSize:12}}>Preciso de percurso sem escadas</Text>
-             </Pressable>
-             {evitarEscadas&&<Text style={{color:"#855f2f",fontSize:11,lineHeight:16}}>Ainda não há confirmação de rampas ou elevadores nesta rota. A preferência não garante acessibilidade.</Text>}
+             </ControleSelecao>
+             {evitarEscadas&&<Text style={{color:"#855f2f",fontSize:11,lineHeight:16}}>Não há dados verificados para confirmar um percurso sem escadas. Enquanto esta exigência estiver ativa, não será recomendado um trajeto sem comprovação.</Text>}
            </View>
            {modal!=="ape"&&<View style={{marginTop:15,gap:8}}>
              <Text style={{fontSize:12,fontWeight:"600",color:"#445b74"}}>Pagamento e perfil tarifário</Text>
@@ -462,10 +466,10 @@ export default function Home(){
              <View style={{flexDirection:"row",flexWrap:"wrap",gap:6}}>
                {([["comum","Comum"],["estudante","Estudante"],["vale_transporte","Vale-transporte"]]).map(([id,nome])=><Pressable key={id} disabled={carregando} accessibilityRole="button" accessibilityLabel={nome} accessibilityState={{selected:perfil===id}} onPress={()=>{setPerfil(id);setElegivel(false);invalidarRota();}} style={[v.modeItem,perfil===id&&v.modeActive]}><Text style={v.modeText}>{nome}</Text></Pressable>)}
              </View>
-             {perfil!=="comum"&&<Pressable disabled={carregando} accessibilityRole="checkbox" accessibilityState={{checked:elegivel}} onPress={()=>{setElegivel(x=>!x);invalidarRota();}}><Text style={{fontSize:12,color:"#445b74"}}>{elegivel?"☑":"☐"} Declaro possuir o benefício e créditos elegíveis.</Text></Pressable>}
+             {perfil!=="comum"&&<ControleSelecao disabled={carregando} accessibilityRole="checkbox" accessibilityState={{checked:elegivel}} onPress={()=>{setElegivel(x=>!x);invalidarRota();}}><Text style={{fontSize:12,color:"#445b74"}}>{elegivel?"☑":"☐"} Declaro possuir o benefício e créditos elegíveis.</Text></ControleSelecao>}
              <Text style={{fontSize:11,color:"#60768f"}}>O cálculo considera uma nova viagem sem integrações anteriores. Valores dependem das regras verificadas.</Text>
            </View>}
-           {!!erro&&<View style={v.warning}><Icone name="information-circle-outline" size={17} color="#94602c"/><Text style={v.warningText}>{erro}</Text></View>}
+           {!!erro&&<View style={v.warning} accessibilityRole="alert" accessibilityLiveRegion="polite"><Icone name="information-circle-outline" size={17} color="#94602c"/><Text style={v.warningText}>{erro}</Text></View>}
          </PainelRolavel>
          <View style={v.searchFooter}>
            <Pressable onPress={planejar} disabled={carregando} style={v.searchButton} accessibilityRole="button">
@@ -610,9 +614,9 @@ export default function Home(){
        <ScrollView style={v.chatHistory} nestedScrollEnabled><View style={{gap:10}}>{chat.length===0?<Text style={v.chatEmpty}>Pergunte sobre mobilidade ou peça um trajeto. Para calcular uma viagem, selecione origem e destino no planejador.</Text>:chat.map((m,i)=><View key={i} style={[v.chatBubble,m.autor==="pessoa"?v.chatBubbleUser:v.chatBubbleAi]}><Text style={[v.chatBubbleText,m.autor==="pessoa"&&{color:"#fff"}]}>{m.texto}</Text>{!!m.fonte&&<Text style={v.chatSource}>{m.fonte}</Text>}{!!m.aviso&&<Text style={v.chatSource}>{m.aviso}</Text>}{!!m.sugestoes?.length&&<View style={{flexDirection:"row",gap:6,flexWrap:"wrap",marginTop:8}}>{m.sugestoes.map((s,j)=><Pressable key={j} onPress={()=>perguntar(s)} style={v.suggestion}><Text style={v.suggestionText}>{s}</Text></Pressable>)}</View>}</View>)}</View></ScrollView>
        <View style={v.chatInput}><TextInput accessibilityLabel="Pergunta para o agente de IA" value={chatTexto} onChangeText={setChatTexto} placeholder="Escreva sua pergunta..." placeholderTextColor="#9baec2" onSubmitEditing={()=>perguntar()} returnKeyType="send" style={v.chatField}/><Pressable style={v.chatSend} onPress={()=>perguntar()} accessibilityLabel="Enviar pergunta">{chatCarregando?<ActivityIndicator color="#fff"/>:<Icone name="send" size={18} color="#fff"/>}</Pressable></View>
        <View style={{marginTop:12,gap:8}}>
-         <Pressable accessibilityRole="checkbox" accessibilityLabel="Autorizar histórico por 30 dias" accessibilityState={{checked:historicoAtivo,disabled:!historicoDisponivel||chatCarregando||historicoOcupado}} disabled={!historicoDisponivel||chatCarregando||historicoOcupado} onPress={()=>{setHistoricoAtivo(x=>!x);setHistoricoAviso("");}} style={{flexDirection:"row",gap:8,alignItems:"center"}}>
+         <ControleSelecao accessibilityRole="checkbox" accessibilityLabel="Autorizar histórico por 30 dias" accessibilityState={{checked:historicoAtivo,disabled:!historicoDisponivel||chatCarregando||historicoOcupado}} disabled={!historicoDisponivel||chatCarregando||historicoOcupado} onPress={()=>{setHistoricoAtivo(x=>!x);setHistoricoAviso("");}} style={{flexDirection:"row",gap:8,alignItems:"center"}}>
            <Text style={{fontSize:14,color:"#445b74"}}>{historicoAtivo?"☑":"☐"} Autorizar histórico por 30 dias</Text>
-         </Pressable>
+         </ControleSelecao>
          <Text style={v.assistantFootnote}>{historicoDisponivel?"Opcional. Guarda metadados e texto apenas de perguntas públicas predefinidas; não guarda rotas ou texto livre. Desmarcar interrompe novos registros.":"Histórico indisponível. Você pode conversar normalmente sem gravação."}</Text>
          {!!sessaoHistorico&&<View style={{flexDirection:"row",flexWrap:"wrap",gap:8}}>
            <Pressable accessibilityRole="button" disabled={chatCarregando||historicoOcupado} style={v.detailsToggle} onPress={()=>gerenciarHistorico(false)}><Text style={v.detailsToggleText}>Ver histórico salvo</Text></Pressable>

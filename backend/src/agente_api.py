@@ -13,7 +13,7 @@ from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field
 
 from .core import carregar, responder
-from .enderecos_api import Coordenadas, RotaRealPedido, rota_real
+from .enderecos_api import AcessibilidadeNaoConfirmada, Coordenadas, RotaRealPedido, rota_real
 from .assistente.rotas_api import preparar_modelo
 from .assistente.previsao import prever
 from .documentos_transporte import consultar_documentos, escopo, resposta_limite, bloqueado
@@ -110,7 +110,7 @@ def _responder_conversa(body: ConversaEntrada):
         elif body.tema_contexto == "gratuidade_pcd" and re.fullmatch(r"(e |mas |entao )?(quais (sao os )?|que |preciso de |onde (consigo|obtenho) (o |os )?)?(documentos?|laudo|formulario)( (eu )?preciso| (sao )?necessarios| preciso apresentar)?[?!. ]*", texto_livre):
             contexto_pcd = "documentos"
             pergunta = "Como solicitar o Bilhete Único Especial para pessoa com deficiência?"
-        elif body.tema_contexto == "rota" and re.fullmatch(r"(e |mas |prefiro )?(de onibus|de metro|de trem|a pe|sem escadas|com menos caminhada|menos caminhada|de onibus e metro|de metro e onibus)[?!. ]*", texto_livre):
+        elif body.tema_contexto == "rota" and re.fullmatch(r"(e |mas |prefiro )?(de onibus|de metro|de trem|a pe|sem escadas|sem degraus|com menos caminhada|menos caminhada|de onibus e metro|de metro e onibus)[?!. ]*", texto_livre):
             pergunta = "Como ir " + pergunta
         elif body.tema_contexto == "cartao_comum":
             continuacoes = (
@@ -150,8 +150,14 @@ def _responder_conversa(body: ConversaEntrada):
             rota = rota_real(RotaRealPedido(
                 origem=body.origem, destino=body.destino, modal=modal_pergunta,
                 priorizar_menos_caminhada=body.priorizar_menos_caminhada or "menos caminhada" in pergunta_normal,
-                evitar_escadas=body.evitar_escadas or "sem escadas" in pergunta_normal,
+                evitar_escadas=body.evitar_escadas or bool(re.search(r"\bsem (escadas|degraus)\b", pergunta_normal)),
             ))
+        except AcessibilidadeNaoConfirmada as exc:
+            return {
+                "resposta": str(exc.detail), "origem_resposta": "acessibilidade_nao_confirmada",
+                "tema_contexto": "rota", "fontes": [], "sugestoes": [],
+                "aviso": str(exc.detail), "rota": None,
+            }
         except HTTPException as exc:
             return {
                 "resposta": "Não encontrei um itinerário real para esses pontos e esse transporte. Experimente outro modal ou revise os endereços selecionados.",
