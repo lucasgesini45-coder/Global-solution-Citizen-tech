@@ -1,0 +1,26 @@
+name: Etapa 6 - smoke em produção
+on:
+  push:
+    branches:
+      - qa/validacao-producao-etapa6
+permissions:
+  contents: read
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - name: Validar publicação real sem persistência
+        env:
+          CITIZEN_PRODUCTION_URL: https://citizen-tech-mobilidade.onrender.com
+        run: python scripts/smoke_producao.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: smoke-producao-etapa6
+          path: smoke-producao.json
+          if-no-files-found: warn
