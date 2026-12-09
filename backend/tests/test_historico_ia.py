@@ -87,6 +87,7 @@ def test_exclusao_apos_desativar_coleta(habilitado,monkeypatch):
     with patch.object(h,"conectar",return_value=conexao):
         r=client.post("/agente/historico/apagar",json={"sessao":str(sessao)})
     assert r.json()["status"]=="apagado"
+    assert r.headers["cache-control"]=="no-store"
     sql,parametros=cursor.execute.call_args.args
     assert "WHERE sessao_hash = %s" in sql and parametros==(h.chave_sessao(sessao),)
 
@@ -103,6 +104,7 @@ def test_postgres_real_isolamento_retencao_e_exclusao(monkeypatch):
     def ler(sessao):
         r=client.post("/agente/historico/consultar",json={"sessao":str(sessao)})
         assert r.status_code==200
+        assert r.headers["cache-control"]=="no-store"
         return r.json()["interacoes"]
     try:
         assert len(ler(a))==1 and ler(a)[0]["pergunta"]=="Como emitir cartão?"
@@ -110,14 +112,40 @@ def test_postgres_real_isolamento_retencao_e_exclusao(monkeypatch):
         assert ler(uuid4())==[]
         r=client.get("/agente/historico/admin",headers={"Authorization":"Bearer "+"a"*40})
         assert r.status_code==200 and r.json()["resumo"]["total"]>=2
+        assert r.headers["cache-control"]=="no-store"
         assert "interacoes" not in r.json()
         with h.conectar() as conn:
             with conn.cursor() as cur:
                 cur.execute("UPDATE citizen_ia_historico_v2 SET criado_em=NOW()-INTERVAL '31 days' WHERE sessao_hash=%s",(h.chave_sessao(b),))
-        h.limpar_expirados()
+        assert h.limpar_expirados() >= 1
         assert ler(b)==[]
         assert client.post("/agente/historico/apagar",json={"sessao":str(a)}).json()["status"]=="apagado"
         assert ler(a)==[]
     finally:
         for sessao in (a,b):
             client.post("/agente/historico/apagar",json={"sessao":str(sessao)})
+
+
+def test_limpeza_sem_configuracao_falha_sem_conectar(monkeypatch, capsys):
+    monkeypatch.delenv("CHAT_HISTORY_DATABASE_URL", raising=False)
+    with patch.object(h, "conectar") as conectar:
+        assert h.executar_limpeza() == 1
+        conectar.assert_not_called()
+    assert "ERRO" in capsys.readouterr().out
+
+
+def test_limpeza_falha_sem_expor_excecao(habilitado, capsys):
+    with patch.object(h, "conectar", side_effect=RuntimeError("SEGREDO_DO_DRIVER")):
+        assert h.executar_limpeza() == 1
+    saida = capsys.readouterr().out
+    assert "ERRO" in saida and "SEGREDO_DO_DRIVER" not in saida
+
+
+def test_limpeza_sucesso_e_contagem(habilitado, capsys):
+    conexao = MagicMock()
+    cursor = conexao.__enter__.return_value.cursor.return_value.__enter__.return_value
+    cursor.rowcount = 3
+    with patch.object(h, "conectar", return_value=conexao):
+        assert h.executar_limpeza() == 0
+    assert "registros removidos=3" in capsys.readouterr().out
+    assert "DELETE FROM citizen_ia_historico_v2" in cursor.execute.call_args.args[0]
