@@ -5,6 +5,7 @@ import { Ionicons } from "@expo/vector-icons";
 import * as Location from "expo-location";
 import MapaPreview from "../components/MapaPreview";
 import Pressable from "../components/ControlePressionavel";
+import { prepararExportacao, baixarTrajeto } from "../utils/exportarTrajeto";
 
 const API = (process.env.EXPO_PUBLIC_API_URL || "http://127.0.0.1:8000").replace(/\/$/, "");
 
@@ -103,7 +104,16 @@ export default function Home(){
  const [indiceRota,setIndiceRota]=useState(0);
  const alternativas=respostaRotas?.alternativas?.length?respostaRotas.alternativas:[...(respostaRotas?[respostaRotas]:[])];
  const resultado=alternativas[indiceRota]||null;
- function setResultado(valor:Resultado|null){guardarRotas(valor);setIndiceRota(0);}
+ const [recebidoEm,setRecebidoEm]=useState<string|null>(null);
+ const [avisoExportacao,setAvisoExportacao]=useState("");
+ function setResultado(valor:Resultado|null){guardarRotas(valor);setIndiceRota(0);setRecebidoEm(valor?new Date().toISOString():null);setAvisoExportacao("");}
+ function exportarTrajeto(){
+   if(!resultado || Platform.OS!=="web")return;
+   try{
+     baixarTrajeto(prepararExportacao(resultado,indiceRota+1,recebidoEm));
+     setAvisoExportacao("Download solicitado. Confira o arquivo JSON nos downloads do navegador.");
+   }catch{setAvisoExportacao("Não foi possível exportar o trajeto. Tente novamente.");}
+ }
  function textoTarifa(rota:Resultado){return rota.tarifa_centavos==null?"Custo indisponível":rota.tarifa_centavos===0?"Sem tarifa de transporte":"R$ "+(rota.tarifa_centavos/100).toFixed(2).replace(".",",");}
  const [chatTexto,setChatTexto]=useState("");const [chat,setChat]=useState<{autor:"pessoa"|"agente";texto:string;fonte?:string;aviso?:string;sugestoes?:string[]}[]>([]);
  const [chatCarregando,setChatCarregando]=useState(false);
@@ -323,7 +333,7 @@ export default function Home(){
          {!!respostaRotas?.aviso_alternativas&&<Text style={s.hint}>{respostaRotas.aviso_alternativas}</Text>}
          {alternativas.length>1&&<View style={{gap:8,marginVertical:12}}>
            {alternativas.map((rota,i)=><Pressable key={i} accessibilityLabel={"Selecionar rota "+(i+1)} aria-pressed={indiceRota===i}
-             onPress={()=>setIndiceRota(i)} style={{padding:12,borderWidth:2,borderColor:indiceRota===i?"#0069d2":"#bbcbdc",borderRadius:12}}>
+             onPress={()=>{setIndiceRota(i);setAvisoExportacao("");}} style={{padding:12,borderWidth:2,borderColor:indiceRota===i?"#0069d2":"#bbcbdc",borderRadius:12}}>
              <Text>{"Rota "+(i+1)+" · "+rota.tempo_min+" min · "+textoTarifa(rota)}</Text>
              <Text>{(rota.trechos||[]).map(t=>t.linha||t.modal).join(" → ")}</Text>
            </Pressable>)}
@@ -373,6 +383,14 @@ export default function Home(){
               <Text style={{fontSize:11,color:"#825c24",lineHeight:17}}>Acessibilidade não verificada: {resultado.acessibilidade.aviso}</Text>
             </View>}
             {resultado.tarifa_centavos==null&&<Text style={s.hint}>O provedor não informou uma tarifa completa para esta viagem. Custo desconhecido não significa gratuidade.</Text>}
+            {Platform.OS==="web"&&<View style={{marginTop:14,gap:8}}>
+              <Text style={s.hint}>O arquivo contém o percurso e suas coordenadas. Compartilhe somente com quem fará a avaliação.</Text>
+              <Pressable accessibilityLabel="Exportar trajeto para avaliação" onPress={exportarTrajeto}
+                style={{padding:14,borderWidth:1,borderColor:"#1767ad",borderRadius:10}}>
+                <Text style={{color:"#145a94",fontWeight:"700"}}>Exportar trajeto para avaliação</Text>
+              </Pressable>
+              {!!avisoExportacao&&<Text aria-live="polite" style={s.hint}>{avisoExportacao}</Text>}
+            </View>}
             <Text style={v.routeDisclaimer}>{resultado.caminhada_longa?"Atenção: avalie uma alternativa com menos caminhada. ":""}Os horários e tarifas podem mudar. Consulte o operador antes de viajar.</Text>
           </View>:<View style={v.emptyResults}><Icone name="git-compare-outline" size={27} color="#8ba2bd"/><Text style={v.emptyResultsTitle}>Seu trajeto aparecerá aqui</Text><Text style={v.emptyResultsCopy}>Selecione endereços sugeridos e um modo de transporte para consultar as opções disponíveis. As rotas são consultadas em serviços externos e podem não estar disponíveis em alguns horários e locais.</Text></View>}
        </View>

@@ -504,3 +504,10 @@ Validação: 20 novos testes com 8 subtestes; conjunto relacionado com 38 testes
 A IA auxiliou na criação de coleta_acessibilidade.py, do comando preparar_coleta_acessibilidade.py e do guia de preenchimento. O formulário é criado vazio em Downloads, sem sobrescrever arquivos. A triagem exige campos, fonte, escopo, datas, responsáveis e justificativa da validade; identifica incompletude, vencimento, datas futuras e conflitos de condições vigentes por ID de trecho. Nenhum registro, mesmo completo, é aprovado para uso operacional.
 
 Validação: 22 novos testes passaram; suíte completa com 389 testes e 30 subtestes aprovada, preservando o aviso Starlette/httpx. Criação/validação do formulário foi testada com diretórios temporários e dados fictícios. Não houve coleta real nem validação de fontes, autorização de revisores ou ligação ao roteamento. O leitor SIMULADA e o bloqueio de rotas sem degraus permanecem. Instruções: docs/coleta_evidencias_acessibilidade.md.
+
+
+## Exportação web do trajeto para avaliação
+
+Implementação com auxílio de IA: botão para baixar somente a alternativa selecionada, preservando etapas, coordenadas e campos recebidos. O arquivo identifica horário de recebimento/exportação, mantém avisos e uso operacional não autorizado. Não exporta histórico do chat ou outras alternativas. O download é local; não aprova acessibilidade nem cria IDs ausentes.
+
+Limites: versão web; validação manual no Safari pendente. Identificadores completos do provedor e importação do arquivo para associação ainda precisam de desenvolvimento. Os testes de interface usam dados simulados, sem evidência física ou consulta real de transporte. Instruções em `docs/exportar_trajeto_avaliacao.md`.

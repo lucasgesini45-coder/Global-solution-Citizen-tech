@@ -227,3 +227,52 @@ test('permite número separado sem confirmar uma coordenada ausente', async ({pa
   await expect(page.getByRole('textbox',{name:'Número do imóvel de ORIGEM',exact:true})).toHaveValue('125');
   await expect(page.getByRole('alert')).toContainText('Número solicitado: 125. Número não confirmado');
 });
+
+test('exporta apenas a alternativa selecionada com geometria e avisos', async ({page})=>{
+  await preparar(page);
+  const alternativa = {...rota, tempo_min:27, tarifa_centavos:null,
+    trajeto:[[-23.55,-46.63],[-23.57,-46.66]],
+    trechos:[{...rota.trechos[0],tempo_min:27,
+      trajeto:[[-23.55,-46.63],[-23.57,-46.66]],
+      parada_de:'ID_RECEBIDO_DA_FONTE'}]};
+  await page.route('**/rotas/reais', r=>r.fulfill({json:{...rota,alternativas:[rota,alternativa]}}));
+  const botao=page.getByRole('button',{name:'Exportar trajeto para avaliação',exact:true});
+  await expect(botao).toHaveCount(0);
+  await buscar(page).click();
+  await page.getByRole('button',{name:'Selecionar rota 2',exact:true}).click();
+  const download=page.waitForEvent('download');
+  await botao.click();
+  const arquivo=await download;
+  expect(arquivo.suggestedFilename()).toMatch(/^rotaviva_trajeto_rota2_.*\.json$/);
+  const stream=await arquivo.createReadStream();
+  const partes:Buffer[]=[];
+  for await (const parte of stream!)partes.push(parte);
+  const documento=JSON.parse(Buffer.concat(partes).toString('utf8'));
+  expect(documento.tipo_documento).toBe('TRAJETO_PARA_AVALIACAO');
+  expect(documento.alternativa_selecionada).toBe(2);
+  expect(documento.uso_operacional_autorizado).toBe(false);
+  expect(documento.ordem_coordenadas).toEqual(['latitude','longitude']);
+  expect(documento.rota).toEqual(alternativa);
+  expect(documento.rota.alternativas).toBeUndefined();
+  expect(documento.resposta_recebida_em).toBeTruthy();
+  expect(documento).not.toHaveProperty('chat');
+  await expect(page.getByText(/Download solicitado/)).toBeVisible();
+  await opcao(page).click();
+  await expect(botao).toHaveCount(0);
+  await expect(page.getByText(/Download solicitado/)).toHaveCount(0);
+});
+
+test('exporta rota única sem inventar identificadores',async({page})=>{
+  await preparar(page);
+  await page.route('**/rotas/reais',r=>r.fulfill({json:rota}));
+  await buscar(page).click();
+  const download=page.waitForEvent('download');
+  await page.getByRole('button',{name:'Exportar trajeto para avaliação',exact:true}).click();
+  const stream=await (await download).createReadStream();
+  const partes:Buffer[]=[];
+  for await(const parte of stream!)partes.push(parte);
+  const documento=JSON.parse(Buffer.concat(partes).toString('utf8'));
+  expect(documento.alternativa_selecionada).toBe(1);
+  expect(documento.rota).toEqual(rota);
+  expect(documento.rota.trechos[0]).not.toHaveProperty('id_trecho');
+});
