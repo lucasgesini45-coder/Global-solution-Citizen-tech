@@ -13,3 +13,6 @@ O workflow `.github/workflows/monitoramento-producao.yml` executa o smoke test c
 Execução manual: `CITIZEN_PRODUCTION_URL=https://citizen-tech-mobilidade.onrender.com python scripts/smoke_producao.py`.
 
 Em falha: confira os logs do workflow, os deploys e os logs do Render. Se a falha for externa, não invente dados ou preços nem altere a aplicação para mascarar indisponibilidade. Reexecute manualmente depois de diagnosticar. Não é necessário banco ou serviço pago.
+
+## Inicialização a frio
+A primeira consulta `/health` tem até oito tentativas (timeout de 15 s por consulta, intervalo de 10 s; duração nominal máxima de 190 s). Somente 502/503/504 e falhas transitórias de conexão são repetidos. Erro de contrato, certificado ou HTTP definitivo falha imediatamente. Uma recuperação registra as tentativas e a duração; não afirma a causa exata. Se a saúde falhar definitivamente, os oito cenários dependentes são marcados SKIP e o workflow falha. Após a saúde, os demais cenários mantêm suas verificações originais e não repetem indiscriminadamente as consultas. Os testes unitários do monitoramento não utilizam rede.

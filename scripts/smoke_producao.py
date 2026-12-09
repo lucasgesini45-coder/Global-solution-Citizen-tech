@@ -37,9 +37,35 @@ def verificar(nome, fn):
         RESULTADOS.append({"teste": nome, "status": "FAIL", "segundos": round(time.monotonic()-inicio, 2), "detalhe": str(exc)[:250]})
         print("FAIL", nome, str(exc)[:250], flush=True)
 
-def saude():
-    assert dados("/health") == {"status": "ok"}
-    return "API respondeu HTTP 200"
+def saude(max_tentativas=8, intervalo=10, timeout=15, dormir=time.sleep):
+    """Repetir somente falhas transitórias durante a inicialização.
+    Limite de 8 consultas, 15 s por consulta, 10 s entre consultas.
+    Não repetir contrato inválido, autenticação ou outras falhas definitivas.
+    """
+    transitorias = {502, 503, 504}
+    inicio = time.monotonic()
+    ocorrencias = []
+    for tentativa in range(1, max_tentativas + 1):
+        try:
+            status, _, body = requisitar("/health", timeout=timeout)
+        except (URLError, TimeoutError, ConnectionError) as exc:
+            # Erros de certificado não são inicialização a frio.
+            import ssl
+            if isinstance(exc, URLError) and isinstance(exc.reason, ssl.SSLError):
+                raise
+            ocorrencias.append(type(exc).__name__)
+        else:
+            if status == 200:
+                assert json.loads(body) == {"status": "ok"}, "Contrato /health inválido"
+                return {"http": 200, "tentativas": tentativa,
+                        "ocorrencias": ocorrencias,
+                        "segundos": round(time.monotonic()-inicio, 2)}
+            assert status in transitorias, f"/health: HTTP {status}, falha não transitória"
+            ocorrencias.append(f"HTTP {status}")
+        print(f"Inicialização/indisponibilidade: tentativa {tentativa}/{max_tentativas}: {ocorrencias[-1]}", flush=True)
+        if tentativa < max_tentativas:
+            dormir(intervalo)
+    raise RuntimeError(f"/health indisponível após {max_tentativas} tentativas: {', '.join(ocorrencias)}")
 
 def frontend():
     for path in ("/", "/projeto"):
@@ -106,9 +132,20 @@ def horarios():
     assert d.get("detail")
     return "Validação de entrada HTTP 422 (horários reais cobertos pela CI integrada)"
 
-for nome, fn in (("health",saude),("frontend",frontend),("contrato",contrato),("historico",historico),("chat",chat),("acessibilidade",acesso),("geocodificacao",geocodificar),("rota_real",rota),("horarios_contrato",horarios)):
-    verificar(nome,fn)
-with open("smoke-producao.json","w",encoding="utf-8") as f:
-    json.dump(RESULTADOS,f,ensure_ascii=False,indent=2)
-if any(r["status"]=="FAIL" for r in RESULTADOS):
-    raise SystemExit("Smoke test contém falhas")
+CENARIOS = (("health",saude),("frontend",frontend),("contrato",contrato),("historico",historico),("chat",chat),("acessibilidade",acesso),("geocodificacao",geocodificar),("rota_real",rota),("horarios_contrato",horarios))
+
+
+def main(cenarios=CENARIOS, destino="smoke-producao.json"):
+    RESULTADOS.clear()
+    for nome, fn in cenarios:
+        if RESULTADOS and RESULTADOS[0]["teste"] == "health" and RESULTADOS[0]["status"] == "FAIL":
+            RESULTADOS.append({"teste": nome, "status": "SKIP", "segundos": 0, "detalhe": "API indisponível; cenário não executado"})
+            continue
+        verificar(nome, fn)
+    with open(destino,"w",encoding="utf-8") as f:
+        json.dump(RESULTADOS,f,ensure_ascii=False,indent=2)
+    return 1 if any(r["status"]=="FAIL" for r in RESULTADOS) else 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

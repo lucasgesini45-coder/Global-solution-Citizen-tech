@@ -20,6 +20,8 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.13'
+      - name: Testes unitarios do monitoramento
+        run: python -m unittest discover -s scripts -p 'test_smoke_producao.py' -v
       - name: Verificar producao sem persistencia
         env:
           CITIZEN_PRODUCTION_URL: https://citizen-tech-mobilidade.onrender.com
@@ -40,6 +42,10 @@ jobs:
               for item in results:
                   lines.append(f"| {item['teste']} | {item['status']} | {item['segundos']} |")
               for item in results:
+                  if item['teste'] == 'health' and item['status'] == 'PASS':
+                      d = item['detalhe']
+                      if d['tentativas'] > 1:
+                          lines.append(f"\n**Inicialização recuperada:** {d['tentativas']} tentativas; {d['segundos']} s. Ocorrências: {', '.join(d['ocorrencias'])}.")
                   if item['teste'] == 'geocodificacao' and item['status'] == 'PASS':
                       if item['detalhe'].get('modo') == 'catalogo_local':
                           lines.append("\n**Degradação:** geocodificação operou por contingência local.")
