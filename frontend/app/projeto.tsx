@@ -25,7 +25,7 @@ function Text(props: React.ComponentProps<typeof RNText>) {
 
 type Icon = React.ComponentProps<typeof Ionicons>["name"];
 type Modal = "todos"|"ferroviario"|"onibus"|"ape";
-type Endereco = {nome:string;lat:number;lon:number;fonte:string};
+type Endereco = {nome:string;lat:number;lon:number;fonte:string;precisao?:"numero_correspondente"|"referencia_aproximada";numero_solicitado?:string;numero_encontrado?:string|null};
 type Trecho = {modal:string;linha?:string|null;cor_linha?:string|null;paradas?:{nome:string;lat:number;lon:number}[];destino_linha?:string|null;de:string;para:string;tempo_min:number;trajeto:number[][]};
 type TransferenciaInterna = {estacao:string;status:string;fonte_url:string;instrucao:string;aviso:string};
 type Etapa = {inicio_geo?:{lat:number;lon:number}|null;fim_geo?:{lat:number;lon:number}|null} & Omit<Trecho,"tempo_min"|"de"|"para"> & {tempo_min:number|null;de:string|null;para:string|null;operador?:string|null;operador_publicado?:string|null;fonte_operador_publicado?:string|null;embarque?:string|null;desembarque?:string|null;horario_tipo?:string;geometria_disponivel?:boolean;transferencia_interna?:TransferenciaInterna};
@@ -62,10 +62,13 @@ function CampoEndereco({titulo,valor,mudar,selecionar,escolhido,placeholder}:{
  escolhido:Endereco|null;placeholder:string;
 }) {
  const [lista,setLista]=useState<Endereco[]>([]);
+ const [consultaLista,setConsultaLista]=useState("");
+ const listaAtual=consultaLista===valor.trim()?lista:[];
  const [buscando,setBuscando]=useState(false);
  const [mensagem,setMensagem]=useState("");
  useEffect(()=>{
    if(escolhido || valor.trim().length<4){setLista([]);setMensagem("");setBuscando(false);return;}
+   setLista([]);setConsultaLista("");setMensagem("");setBuscando(false);
    const controller=new AbortController();
    const timer=setTimeout(async()=>{
      setBuscando(true);setMensagem("");
@@ -80,6 +83,7 @@ function CampoEndereco({titulo,valor,mudar,selecionar,escolhido,placeholder}:{
        }
        const data=await resp.json();
        if(controller.signal.aborted)return;
+       setConsultaLista(valor.trim());
        setLista(Array.isArray(data.resultados)?data.resultados.filter((p:Endereco)=>Number.isFinite(p.lat)&&Number.isFinite(p.lon)).slice(0,8):[]);
        if(!data.resultados?.length)setMensagem("Nenhum endereço encontrado. Experimente informar rua e bairro ou cidade.");
        else if(data.modo==="catalogo_local")setMensagem("Busca externa indisponível. Exibindo pontos públicos de referência do catálogo local; confirme a posição no mapa.");
@@ -96,12 +100,17 @@ function CampoEndereco({titulo,valor,mudar,selecionar,escolhido,placeholder}:{
        placeholder={placeholder} placeholderTextColor="#99a4c0" style={s.textInput}/>
      {buscando && <ActivityIndicator size="small" color="#635fbe"/>}
    </View>
-   {!!lista.length && <View style={s.drop} accessibilityLabel={"Sugestões de "+titulo}>
-     {lista.map((end,i)=><Pressable key={i} style={s.dropItem} onPress={()=>{selecionar(end);setLista([]);setMensagem("");}} accessibilityRole="button" accessibilityLabel={"Selecionar "+end.nome}>
+   {!!listaAtual.length && !escolhido && <View style={s.drop} accessibilityLabel={"Sugestões de "+titulo}>
+     {listaAtual.map((end,i)=><Pressable key={i} style={s.dropItem} onPress={()=>{selecionar(end);setLista([]);setMensagem("");}} accessibilityRole="button" accessibilityLabel={"Selecionar "+end.nome}>
        <Icone name="location-outline" color="#5b67b2" size={17}/>
-       <Text style={s.dropText} numberOfLines={2}>{end.nome}</Text>
+       <View style={{flex:1,gap:3}}>
+         <Text style={s.dropText} numberOfLines={2}>{end.nome}</Text>
+         {end.precisao==="numero_correspondente"&&<Text style={s.hint}>Número informado corresponde ao cadastro. Confirme no mapa.</Text>}
+         {end.precisao==="referencia_aproximada"&&<Text style={s.hint}>Número não localizado. Referência aproximada da via.</Text>}
+       </View>
      </Pressable>)}
    </View>}
+   {escolhido?.precisao==="referencia_aproximada"&&<Text style={s.hint}>Referência aproximada selecionada. O número do imóvel não foi localizado; confira ou ajuste o ponto no mapa.</Text>}
    {!!mensagem && !escolhido && <Text style={s.hint}>{mensagem}</Text>}
  </View>;
 }

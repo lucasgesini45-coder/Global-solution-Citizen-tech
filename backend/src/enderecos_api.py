@@ -10,6 +10,7 @@ from datetime import datetime
 import logging
 import math
 import os
+import re
 import socket
 import ssl
 import time
@@ -137,6 +138,10 @@ def _buscar_cache(consulta: str) -> list[dict]:
             resultados = _buscar_pontos_publicos(consulta)
         if not resultados:
             raise
+    # Também utilizar o catálogo exato quando o provedor responde sem resultados.
+    # Ele não contém imóveis particulares nem aceita números inferidos.
+    if not resultados:
+        resultados = _buscar_pontos_publicos(consulta)
     degradado = any(p.get("modo") == "catalogo_local" for p in resultados)
     ttl = CACHE_TTL_SEGUNDOS if resultados and not degradado else CACHE_VAZIO_TTL_SEGUNDOS
     with _cache_lock:
@@ -186,6 +191,42 @@ def _buscar_pontos_publicos(consulta: str) -> list[dict]:
     return resultados[:10]
 
 
+def _rua_normalizada(texto: str) -> str:
+    palavras = _normalizar_ponto(texto).split()
+    abreviacoes = {"r": "rua", "av": "avenida", "al": "alameda",
+                   "trav": "travessa", "rod": "rodovia", "estr": "estrada"}
+    if palavras:
+        palavras[0] = abreviacoes.get(palavras[0], palavras[0])
+    return " ".join(palavras)
+
+
+def _numero_normalizado(valor) -> str:
+    return re.sub(r"\s+", "", str(valor or "").strip().casefold())
+
+
+def _extrair_endereco_numerado(consulta: str) -> tuple[str, str] | None:
+    # Aceitar rua + número explícito, sem interpretar CEP, linha de ônibus
+    # ou nomes como "Rua 7 de Setembro" como número de imóvel.
+    partes = [p.strip() for p in consulta.split(",")]
+    via = partes[0]
+    padrao = r"^(?:rua|r\.?|avenida|av\.?|alameda|al\.?|travessa|trav\.?|estrada|estr\.?|rodovia|rod\.?|praça|praca)\s+"
+    if not re.match(padrao, via, re.I):
+        return None
+    numero = r"\d{1,6}[a-zA-Z]?"
+    if len(partes) > 1:
+        separado = re.fullmatch(r"(?:n[º°o.]?\s*)?(" + numero + r")", partes[1], re.I)
+        if separado:
+            return _rua_normalizada(via), _numero_normalizado(separado.group(1))
+    explicito = re.fullmatch(r"(.+?)\s+(?:n[º°o.]?|número|numero)\s*(" + numero + r")", via, re.I)
+    if explicito:
+        return _rua_normalizada(explicito.group(1)), _numero_normalizado(explicito.group(2))
+    final = re.fullmatch(r"(.+?)\s+(" + numero + r")", via)
+    # "Rua 7" pode ser o próprio nome; não inferir um número nesse caso.
+    if final and len(final.group(1).split()) >= 2:
+        return _rua_normalizada(final.group(1)), _numero_normalizado(final.group(2))
+    return None
+
+
 def _consultar_photon(consulta: str, url: str | None = None) -> list[dict]:
     global _ultima_busca
     # Somente consultas nao encontradas no cache precisam aguardar o provedor.
@@ -200,13 +241,22 @@ def _consultar_photon(consulta: str, url: str | None = None) -> list[dict]:
     dados = _json_http((url or PHOTON_URL) + "?" + params)
     resultados = []
     vistos = set()
-    for item in dados.get("features", []):
-        props = item.get("properties", {})
-        coords = item.get("geometry", {}).get("coordinates", [])
-        if len(coords) < 2:
+    numerado = _extrair_endereco_numerado(consulta)
+    features = dados.get("features")
+    if not isinstance(features, list):
+        raise HTTPException(status_code=503, detail="O serviço Photon respondeu com dados inválidos.")
+    for item in features:
+        if not isinstance(item, dict):
+            continue
+        props = item.get("properties")
+        geometry = item.get("geometry")
+        if not isinstance(props, dict) or not isinstance(geometry, dict):
+            continue
+        coords = geometry.get("coordinates")
+        if not isinstance(coords, list) or len(coords) < 2:
             continue
         lon, lat = coords[:2]
-        if not all(isinstance(v, (int, float)) and math.isfinite(v) for v in (lat, lon)):
+        if not all(isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v) for v in (lat, lon)):
             continue
         # Priorizar a região metropolitana de São Paulo e evitar propostas em outros países.
         if not (-24.2 <= lat <= -23.0 and -47.4 <= lon <= -45.8):
@@ -214,6 +264,18 @@ def _consultar_photon(consulta: str, url: str | None = None) -> list[dict]:
         rua = props.get("street")
         nome_local = props.get("name")
         numero = props.get("housenumber")
+        correspondencia = None
+        if numerado:
+            via, solicitado = numerado
+            # Uma referência sem número deve ser a própria via, não um POI
+            # desconhecido. Nunca substituir o número pelo número vizinho.
+            candidato = rua or nome_local
+            if not isinstance(candidato, str) or _rua_normalizada(candidato) != via:
+                continue
+            encontrado = _numero_normalizado(numero)
+            if encontrado and encontrado != solicitado:
+                continue
+            correspondencia = "numero_correspondente" if encontrado else "referencia_aproximada"
         partes = []
         if nome_local:
             partes.append(str(nome_local))
@@ -229,9 +291,16 @@ def _consultar_photon(consulta: str, url: str | None = None) -> list[dict]:
         chave = (round(lat, 6), round(lon, 6), nome.casefold())
         if nome and chave not in vistos:
             vistos.add(chave)
-            resultados.append({"nome": nome, "lat": lat, "lon": lon,
-                               "fonte": "OpenStreetMap/Photon",
-                               "modo": "photon_alternativo" if url else "photon"})
+            resultado = {"nome": nome, "lat": lat, "lon": lon,
+                         "fonte": "OpenStreetMap/Photon",
+                         "modo": "photon_alternativo" if url else "photon"}
+            if numerado:
+                resultado.update({"precisao": correspondencia,
+                                  "numero_solicitado": numerado[1],
+                                  "numero_encontrado": str(numero) if numero else None})
+            resultados.append(resultado)
+    if numerado:
+        resultados.sort(key=lambda p: p["precisao"] != "numero_correspondente")
     return resultados
 
 

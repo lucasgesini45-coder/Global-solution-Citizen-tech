@@ -45,6 +45,8 @@ def executar(browser, nome, viewport):
         if req.method=="OPTIONS":
             r.fulfill(status=204,headers=headers);return
         if "/enderecos/sugestoes" in req.url:
+            if "Rua%20Teste" in req.url or "Rua+Teste" in req.url:
+                r.fulfill(json={"resultados":[{"nome":"Rua Teste, São Paulo","lat":-23.55,"lon":-46.64,"fonte":"fixture","precisao":"referencia_aproximada","numero_solicitado":"270","numero_encontrado":None}]},headers=headers);return
             ponto=ORIGEM if "Embu" in req.url else DESTINO
             r.fulfill(json={"resultados":[ponto]},headers=headers);return
         if "/agente/historico/status" in req.url:
@@ -66,7 +68,13 @@ def executar(browser, nome, viewport):
         page.screenshot(path=str(PASTA/f"{nome}-01-inicial.png"),full_page=True)
         buscar.click()
         expect(page.get_by_text("Selecione um endereço sugerido nos dois campos",exact=False)).to_be_visible()
-        page.get_by_label("ORIGEM",exact=True).fill("Embu-Guaçu")
+        campo=page.get_by_label("ORIGEM",exact=True)
+        campo.fill("Rua Teste 270")
+        aproximado=page.get_by_role("button",name="Selecionar Rua Teste, São Paulo")
+        expect(aproximado).to_be_visible(timeout=15000)
+        expect(page.get_by_text("Número não localizado. Referência aproximada da via.",exact=True)).to_be_visible()
+        campo.fill("Embu-Guaçu")
+        expect(aproximado).to_have_count(0)
         page.get_by_role("button",name="Selecionar "+ORIGEM["nome"]).click(timeout=15000)
         page.get_by_label("DESTINO",exact=True).fill("Santo Amaro")
         page.get_by_role("button",name="Selecionar "+DESTINO["nome"]).click(timeout=15000)

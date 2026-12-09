@@ -1,0 +1,3 @@
+# Precisão de endereços
+
+Busca por via e número explícito: prioriza número correspondente no cadastro do Photon, exclui números diferentes e outras vias. Se a via vier sem número, rotula como referência aproximada. Correspondência de cadastro não comprova localização física; usuário deve conferir no mapa. Preserva busca livre, cache limitado e catálogo público exato (também para resposta vazia). A inferência de número é deliberadamente conservadora; nomes numéricos e CEP não são convertidos em número de imóvel. Não acrescenta provedor, não aumenta quantidade de chamadas, não altera roteamento nem garante cobertura municipal. A lista de sugestões só é exibida para a consulta atual; respostas abortadas não são reaproveitadas.

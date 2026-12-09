@@ -329,3 +329,47 @@ class EnderecosTestes(unittest.TestCase):
 
 if __name__=="__main__":
     unittest.main()
+
+
+class PrecisaoEnderecoTestes(unittest.TestCase):
+    def test_numero_correspondente_primeiro_sem_vizinho_ou_rua_errada(self):
+        from backend.src import enderecos_api as api
+        def item(rua, numero=None, lon=-46.64):
+            p = {"street": rua, "city": "São Paulo"}
+            if numero is not None:
+                p["housenumber"] = numero
+            return {"properties": p, "geometry": {"coordinates": [lon,-23.55]}}
+        features = [item("Rua Maracá"), item("Rua Maracá","271"),
+                    item("Rua Outra","270"), item("Rua Maracá","270",-46.641),
+                    item("Rua Maracá","270",-46.641)]
+        with patch.object(api,"_json_http",return_value={"features":features}), patch.object(api.time,"sleep"):
+            resultados = api._consultar_photon("R. Maraca, 270, São Paulo")
+        self.assertEqual([p["precisao"] for p in resultados], ["numero_correspondente","referencia_aproximada"])
+        self.assertEqual(resultados[0]["numero_encontrado"],"270")
+        self.assertIsNone(resultados[1]["numero_encontrado"])
+        self.assertNotIn("270",resultados[1]["nome"])
+
+    def test_extracao_numero_nao_confunde_via_numerada_ou_cep(self):
+        from backend.src.enderecos_api import _extrair_endereco_numerado as extrair
+        for q in ("Rua 7", "Rua 7 de Setembro", "Linha 563", "12345-678", "Avenida Paulista, 01310-100"):
+            self.assertIsNone(extrair(q), q)
+        self.assertEqual(extrair("Rua 7 de Setembro, 45A, São Paulo"), ("rua 7 de setembro","45a"))
+        self.assertEqual(extrair("Av. Paulista 1000"), ("avenida paulista","1000"))
+        self.assertEqual(extrair("Rua Maracá nº 270"), ("rua maraca","270"))
+
+    def test_payload_malformado_nao_quebra_api(self):
+        from backend.src import enderecos_api as api
+        with patch.object(api,"_json_http",return_value={"features":[None,{},{"properties":{},"geometry":{"coordinates":[False,True]}}]}), patch.object(api.time,"sleep"):
+            self.assertEqual(api._consultar_photon("Rua Maracá"), [])
+        with patch.object(api,"_json_http",return_value={"features":None}), patch.object(api.time,"sleep"):
+            with self.assertRaises(HTTPException) as e:
+                api._consultar_photon("Rua Maracá")
+        self.assertEqual(e.exception.status_code,503)
+
+    def test_catalogo_exato_quando_photon_retorna_vazio(self):
+        from backend.src import enderecos_api as api
+        _buscar_cache.cache_clear()
+        self.addCleanup(_buscar_cache.cache_clear)
+        with patch.object(api,"_consultar_photon",return_value=[]):
+            self.assertEqual(sugestoes("Terminal Santo Amaro")["modo"],"catalogo_local")
+            self.assertEqual(sugestoes("Terminal Santo Amaro 123")["resultados"],[])
