@@ -8,7 +8,7 @@ import hmac
 import os
 from uuid import UUID, uuid4
 
-from fastapi import APIRouter, Header, HTTPException
+from fastapi import APIRouter, Header, HTTPException, Response
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 
@@ -124,7 +124,8 @@ def criar_sessao():
 
 
 @router.post("/apagar")
-def apagar(entrada: SessaoEntrada):
+def apagar(entrada: SessaoEntrada, response: Response):
+    response.headers["Cache-Control"] = "no-store"
     # Exclusão continua disponível mesmo com novas gravações desativadas.
     if not database_url():
         raise HTTPException(503, "Histórico indisponível.")
@@ -139,7 +140,8 @@ def apagar(entrada: SessaoEntrada):
 
 
 @router.post("/consultar")
-def consultar(entrada: SessaoEntrada):
+def consultar(entrada: SessaoEntrada, response: Response):
+    response.headers["Cache-Control"] = "no-store"
     if not database_url():
         raise HTTPException(503, "Histórico indisponível.")
     try:
@@ -165,7 +167,8 @@ def autorizar(authorization):
 
 
 @router.get("/admin")
-def consultar_admin(authorization: str | None = Header(default=None)):
+def consultar_admin(response: Response, authorization: str | None = Header(default=None)):
+    response.headers["Cache-Control"] = "no-store"
     autorizar(authorization)
     try:
         from psycopg.rows import dict_row
@@ -184,12 +187,27 @@ def consultar_admin(authorization: str | None = Header(default=None)):
 
 
 def limpar_expirados():
-    if database_url():
-        with conectar() as conn:
-            with conn.cursor() as cur:
-                preparar(cur)
-                purgar(cur)
+    # Job de retenção não pode declarar sucesso sem conexão configurada.
+    if not database_url():
+        raise RuntimeError("Conexão do histórico não configurada.")
+    with conectar() as conn:
+        with conn.cursor() as cur:
+            preparar(cur)
+            purgar(cur)
+            removidos = cur.rowcount
+    return removidos
+
+
+def executar_limpeza():
+    try:
+        removidos = limpar_expirados()
+    except Exception:
+        # Não propagar exceções do driver, que podem conter dados de conexão.
+        print("ERRO: limpeza do histórico não concluída.", flush=True)
+        return 1
+    print(f"OK: limpeza do histórico concluída; registros removidos={removidos}.", flush=True)
+    return 0
 
 
 if __name__ == "__main__":
-    limpar_expirados()
+    raise SystemExit(executar_limpeza())
