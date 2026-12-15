@@ -303,3 +303,36 @@ test('caminhada com pontos iguais exibe etapa a conferir',async({page})=>{
   await expect(page.getByText(/isto não confirma passagem sem degraus/)).toBeVisible();
   await expect(page.getByText('Caminhe de Origem teste até Destino teste',{exact:true})).toHaveCount(0);
 });
+
+test('seleciona entrada específica do local e envia o ponto escolhido',async({page})=>{
+  await preparar(page);
+  await page.route('**/enderecos/sugestoes?**',r=>r.fulfill({json:{resultados:[
+    {nome:'Shopping Exemplo',ref_entradas:'W123',lat:-23.56,lon:-46.64,fonte:'Simulada'}
+  ]}}));
+  await page.route('**/enderecos/entradas?ref=W123',r=>r.fulfill({json:{entradas:[
+    {nome:'Entrada A',lat:-23.561,lon:-46.641},{nome:'Entrada B',lat:-23.562,lon:-46.642}
+  ]}}));
+  await page.getByRole('textbox',{name:'DESTINO',exact:true}).fill('Shopping');
+  await page.getByRole('button',{name:'Ver entradas de Shopping Exemplo'}).click();
+  await page.getByRole('button',{name:'Escolher Entrada B de Shopping Exemplo'}).click();
+  await expect(page.getByText(/Entrada escolhida no OpenStreetMap/)).toBeVisible();
+  await page.route('**/rotas/reais',r=>r.fulfill({json:rota}));
+  const pedido=page.waitForRequest(r=>r.url().endsWith('/rotas/reais')&&r.method()==='POST');
+  await buscar(page).click();
+  expect((await pedido).postDataJSON().destino).toEqual({lat:-23.562,lon:-46.642});
+});
+
+test('falha de entradas mantém a escolha do endereço geral',async({page})=>{
+  await preparar(page);
+  await page.route('**/enderecos/sugestoes?**',r=>r.fulfill({json:{resultados:[
+    {nome:'Universidade Exemplo',ref_entradas:'R123',lat:-23.56,lon:-46.64,fonte:'Simulada'}
+  ]}}));
+  await page.route('**/enderecos/entradas?ref=R123',r=>r.fulfill({status:503,json:{}}));
+  const campo=page.getByRole('textbox',{name:'ORIGEM',exact:true});
+  await campo.fill('Universidade');
+  await page.getByRole('button',{name:'Ver entradas de Universidade Exemplo'}).click();
+  await expect(page.getByText(/Não foi possível consultar as entradas/)).toBeVisible();
+  await page.getByRole('button',{name:'Selecionar Universidade Exemplo'}).click();
+  await expect(campo).toHaveValue('Universidade Exemplo');
+  await expect(page.getByText(/Não foi possível consultar as entradas/)).toHaveCount(0);
+});

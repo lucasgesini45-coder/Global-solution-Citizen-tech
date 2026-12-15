@@ -33,3 +33,13 @@ Testes com respostas simuladas verificam IDs distintos para paradas de mesmo nom
 Para qualquer estabelecimento, se o Photon devolver entradas identificadas por `osm_key=entrance`, a busca exibe a referência do portão quando disponível. A busca ignora entradas identificadas como restritas, de serviço, de emergência ou somente saída. O provedor pode omitir esses atributos ou retornar somente o prédio. Uma sugestão do mapa não comprova acesso público.
 
 Após escolher um setor do catálogo, a interface aceita apenas resultados com logradouro e cidade correspondentes e número confirmado pela busca. Os endereços cadastrados seguem o formato logradouro, número, bairro, cidade. Se a fonte não confirmar, a pessoa pode localizar o ponto manualmente.
+
+## Consulta de entradas pelo contorno
+
+Em origem ou destino, procure o estabelecimento. Em uma sugestão com **Ver entradas no mapa do local**, abra a lista e escolha a entrada desejada. A escolha substitui o ponto geral pelo nó mapeado e invalida o trajeto anterior. Para usar o ponto geral, selecione a sugestão original. Se o mapa falhar ou não fornecer entradas, essa opção permanece disponível.
+
+A consulta é opcional. O backend usa o tipo e o identificador OpenStreetMap da sugestão do Photon. A rota GET `/enderecos/entradas?ref=W123` aceita referências de vias e relações. O servidor consulta nós com a etiqueta entrance na própria via ou nos contornos externos de uma relação multipolígono. Nenhuma busca por proximidade associa portas vizinhas. O serviço externo recebe a referência pública consultada, que pode revelar o local de interesse. O pedido de entradas não inclui o outro extremo da viagem ou o perfil de acessibilidade.
+
+A cobertura depende das etiquetas. Um estabelecimento representado só por um ponto, uma entrada afastada do contorno ou um setor interno podem exigir o catálogo institucional. A consulta omite restrições explícitas conhecidas, mas o mapa pode estar incompleto. Nomes e referências identificam portões quando disponíveis. As coordenadas distinguem opções sem identificação suficiente. A equipe deve confirmar horários, restrições e acessibilidade em campo.
+
+A variável OVERPASS_API_URL permite configurar outro servidor compatível. O protótipo usa o serviço público sob demanda, cache em memória por períodos de 15 minutos e intervalo mínimo de 1,2 s entre novas consultas por processo. Para escala, planejar infraestrutura própria ou contratada. Dados © [colaboradores do OpenStreetMap](https://www.openstreetmap.org/copyright). Referências técnicas [Photon](https://github.com/komoot/photon/blob/master/docs/api-v1.md) e [Overpass QL](https://wiki.openstreetmap.org/wiki/Overpass_API/Overpass_QL).

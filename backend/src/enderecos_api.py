@@ -19,6 +19,7 @@ from urllib.request import Request, urlopen
 
 from fastapi import APIRouter, HTTPException, Query
 from backend.src.acessos_locais import buscar_acessos
+from backend.src import entradas_mapa
 from pydantic import BaseModel, Field
 
 router = APIRouter(tags=["Endereços e rotas reais"])
@@ -30,7 +31,7 @@ _ultima_busca = 0.0
 
 
 def _json_http(url: str, *, payload: dict | None = None, headers: dict | None = None, max_bytes: int = 400_000) -> dict:
-    provedor = "Transitous" if "transitous.org" in url else "Photon"
+    provedor = "Overpass" if url.startswith(entradas_mapa.URL + "?") else "Transitous" if "transitous.org" in url else "Photon"
     body = json.dumps(payload).encode("utf-8") if payload is not None else None
     h = {"User-Agent": AGENTE, "Accept": "application/json"}
     if body is not None:
@@ -133,7 +134,7 @@ def _buscar_cache(consulta: str) -> list[dict]:
         partes = []
         if props.get("osm_key") == "entrance":
             tipo = props.get("osm_value")
-            if tipo in ("no", "exit", "service", "emergency", "private") or props.get("access") in ("private", "no"):
+            if not entradas_mapa.entrada_permitida({**props, "entrance": tipo}):
                 continue
             rotulo = "Entrada principal" if tipo == "main" else "Entrada"
             referencia = props.get("ref")
@@ -150,9 +151,10 @@ def _buscar_cache(consulta: str) -> list[dict]:
                 partes.append(str(valor))
         nome = ", ".join(partes)
         chave = (round(lat, 6), round(lon, 6), nome.casefold())
+        ref = entradas_mapa.referencia_local(props)
         if nome and chave not in vistos:
             vistos.add(chave)
-            resultados.append({"nome": nome, "lat": lat, "lon": lon,
+            resultados.append({**({"ref_entradas": ref} if ref else {}), "nome": nome, "lat": lat, "lon": lon,
                                "fonte": "OpenStreetMap/Photon", "numero": str(numero) if numero else None,
                                "bairro": str(props.get("district") or ""),
                                "cidade": str(props.get("city") or ""),
@@ -166,6 +168,11 @@ def _buscar_cache(consulta: str) -> list[dict]:
     if len(_consultas_endereco(consulta)) > 1:
         resultados.sort(key=prioridade)
     return resultados[:8]
+
+
+@router.get("/enderecos/entradas")
+def entradas(ref: str = Query(pattern=r"^[WR][1-9][0-9]{0,14}$")):
+    return {"entradas": entradas_mapa.consultar(ref, _json_http)}
 
 
 @router.get("/enderecos/sugestoes")

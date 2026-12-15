@@ -515,3 +515,7 @@ Limites: versão web; validação manual no Safari pendente. Identificadores com
 ## Busca por entradas e exportação do itinerário
 
 A IA auxiliou na normalização de nomes, distinção de acessos, conservação de horários e IDs do transporte e testes automatizados com dados simulados. O catálogo piloto cobre dois setores do Einstein Morumbi. Éster e Esther Safra são termos de pesquisa informados pelo usuário. A equipe ainda precisa conferir os pontos das portas, a disponibilidade de acessos sem degraus e o funcionamento no Safari com o provedor real. Ver docs/acessos_e_metadados_trajeto.md.
+
+## Entradas mapeadas por estabelecimento
+
+A IA auxiliou na integração entre Photon e Overpass, na seleção de portões e nos testes com respostas simuladas. A consulta usa o contorno do próprio objeto. Os testes verificam a separação de portões, restrições mapeadas, falha do provedor e coordenadas enviadas ao cálculo da rota. A consulta externa de verificação expirou. Falta validar a cobertura real no Safari e conferir as condições físicas. Nenhuma entrada é classificada como acessível apenas por aparecer no mapa.

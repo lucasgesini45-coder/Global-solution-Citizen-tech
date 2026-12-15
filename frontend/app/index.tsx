@@ -21,7 +21,7 @@ function Text(props: React.ComponentProps<typeof RNText>) {
 type Icon = React.ComponentProps<typeof Ionicons>["name"];
 type Modal = "todos"|"ferroviario"|"onibus"|"ape";
 type Acesso = {id:string;nome:string;endereco:string;detalhe:string;fonte:string;aviso:string};
-type Endereco = {logradouro?:string;cidade?:string;acesso_documentado?:Acesso;nome:string;lat:number;lon:number;fonte:string;numero_solicitado?:string|null;numero_confirmado?:boolean;aviso_numero?:string|null};
+type Endereco = {ref_entradas?:string;entrada_mapa?:boolean;logradouro?:string;cidade?:string;acesso_documentado?:Acesso;nome:string;lat:number;lon:number;fonte:string;numero_solicitado?:string|null;numero_confirmado?:boolean;aviso_numero?:string|null};
 type Trecho = {geometria_sem_deslocamento?:boolean;aviso_geometria?:string|null;modal:string;linha?:string|null;cor_linha?:string|null;paradas?:{nome:string;lat:number;lon:number}[];destino_linha?:string|null;de:string;para:string;tempo_min:number;trajeto:number[][]};
 type Resultado = {alternativas?:Resultado[];aviso_alternativas?:string;tipo:string;fonte:string;tempo_min:number;distancia_m:number|null;tarifa_centavos:number|null;seguranca:{status:string};trajeto:number[][];trechos?:Trecho[];aviso:string;modal?:string;caminhada_m?:number|null;caminhada_longa?:boolean;acessibilidade?:{status:string;aviso:string;solicitou_sem_degraus?:boolean}};
 type Consulta = {resposta:string;origem_resposta:string;fontes:{referencia:string;data_verificacao:string}[];sugestoes:string[];aviso:string|null;rota:Resultado|null};
@@ -38,6 +38,46 @@ const sugestoesChat=["Como emitir cartão?","Quem tem direito à gratuidade?","Q
 
 function Icone({name,color="#5e62bd",size=20}:{name:Icon;color?:string;size?:number}) {
  return <Ionicons name={name} color={color} size={size} accessible={false} aria-hidden={true}/>;
+}
+
+function EntradasMapa({local,selecionar}:{local:Endereco;selecionar:(p:Endereco)=>void}){
+ const [aberto,abrir]=useState(false);
+ const [opcoes,atualizar]=useState<Endereco[]>([]);
+ const [aviso,informar]=useState("");
+ useEffect(()=>{
+   if(!aberto||!local.ref_entradas)return;
+   const controle=new AbortController();
+   informar("Consultando entradas…");
+   atualizar([]);
+   (async()=>{
+     try{
+       const r=await fetch(API+"/enderecos/entradas?ref="+encodeURIComponent(local.ref_entradas!),{signal:controle.signal});
+       if(!r.ok)throw Error();
+       const dados=await r.json();
+       if(controle.signal.aborted)return;
+       const itens:Endereco[]=dados.entradas.filter((e:Endereco)=>e.nome&&Number.isFinite(e.lat)&&Number.isFinite(e.lon));
+       atualizar(itens);
+       informar(itens.length?"Confira o portão antes de escolher. A abertura e o acesso sem escadas não foram verificados. © OpenStreetMap contributors":"Nenhuma entrada identificada no mapa. Você pode usar o endereço geral ou marcar o ponto no mapa.");
+     }catch{
+       if(!controle.signal.aborted)informar("Não foi possível consultar as entradas. Feche e tente novamente ou use o endereço geral.");
+     }
+   })();
+   return ()=>controle.abort();
+ },[aberto,local]);
+ return <View style={{paddingHorizontal:12}}>
+   <Pressable accessibilityRole="button" accessibilityState={{expanded:aberto}}
+     accessibilityLabel={(aberto?"Fechar entradas de ":"Ver entradas de ")+local.nome}
+     onPress={()=>abrir(!aberto)} style={{minHeight:48,justifyContent:"center"}}>
+     <Text style={{color:"#145a94"}}>{aberto?"Fechar entradas":"Ver entradas no mapa do local"}</Text>
+   </Pressable>
+   {aberto&&<View>
+     <Text accessibilityLiveRegion="polite" style={s.hint}>{aviso}</Text>
+     {opcoes.map((e,i)=><Pressable key={i} accessibilityRole="button" accessibilityLabel={"Escolher "+e.nome+" de "+local.nome}
+       style={{minHeight:48,paddingVertical:10}} onPress={()=>selecionar({...e,nome:local.nome+" — "+e.nome,entrada_mapa:true})}>
+       <Text style={s.dropText}>{e.nome}</Text>
+     </Pressable>)}
+   </View>}
+ </View>;
 }
 
 function CampoEndereco({titulo,valor,mudar,selecionar,escolhido,placeholder}:{
@@ -94,6 +134,7 @@ function CampoEndereco({titulo,valor,mudar,selecionar,escolhido,placeholder}:{
        onChangeText={texto=>{setAcessoEscolhido(null);setNumero(texto);mudar(valor);setLista([]);}}
        placeholder="Número do imóvel (opcional)" placeholderTextColor="#667c92" style={s.textInput}/>
    </View>
+   {escolhido?.entrada_mapa&&<Text style={s.hint}>Entrada escolhida no OpenStreetMap. Abertura e passagem sem escadas não verificadas.</Text>}
    {escolhido?.aviso_numero && <Text accessibilityRole="alert" style={s.hint}>{"Número solicitado: "+escolhido.numero_solicitado+". "+escolhido.aviso_numero}</Text>}
    {(escolhido?.acesso_documentado||(!escolhido&&acessoEscolhido))&&<Text style={s.hint}>{(escolhido?.acesso_documentado||acessoEscolhido)?.nome}. {(escolhido?.acesso_documentado||acessoEscolhido)?.aviso}</Text>}
    {!escolhido&&!acessoEscolhido&&!!acessos.length&&<View style={s.drop}>
@@ -110,10 +151,14 @@ function CampoEndereco({titulo,valor,mudar,selecionar,escolhido,placeholder}:{
      </View>)}
    </View>}
    {!!lista.length && <View style={s.drop} accessibilityLabel={"Sugestões de "+titulo}>
-     {lista.map((end,i)=><Pressable key={i} style={s.dropItem} onPress={()=>{selecionar({...end,...(acessoEscolhido?{acesso_documentado:acessoEscolhido}:{})});setLista([]);setAcessos([]);setMensagem("");}} accessibilityRole="button" accessibilityLabel={"Selecionar "+end.nome}>
+     {lista.map((end,i)=><View key={end.ref_entradas||i}><Pressable style={s.dropItem} onPress={()=>{selecionar({...end,...(acessoEscolhido?{acesso_documentado:acessoEscolhido}:{})});setLista([]);setAcessos([]);setMensagem("");}} accessibilityRole="button" accessibilityLabel={"Selecionar "+end.nome}>
        <Icone name="location-outline" color="#5b67b2" size={17}/>
        <View style={{flex:1}}><Text style={s.dropText}>{end.nome}</Text>{end.aviso_numero&&<Text style={s.hint}>{end.aviso_numero}</Text>}</View>
-     </Pressable>)}
+     </Pressable>
+     {end.ref_entradas&&!acessoEscolhido&&!end.aviso_numero&&<EntradasMapa local={end} selecionar={p=>{
+       selecionar(p);setLista([]);setAcessos([]);setMensagem("");
+     }}/>}
+     </View>)}
    </View>}
    {!!mensagem && !escolhido && <Text style={s.hint}>{mensagem}</Text>}
  </View>;

@@ -49,3 +49,53 @@ def test_portas_de_outro_estabelecimento(monkeypatch):
     monkeypatch.setattr(api, "_consultas_endereco", lambda _: ["Exemplo"])
     res = api._buscar_cache.__wrapped__("Exemplo")
     assert [p["nome"] for p in res] == ["Entrada principal A, Rua Exemplo, 10", "Entrada B, Rua Exemplo, 10"]
+
+
+def test_referencia_de_estabelecimento():
+    from backend.src.entradas_mapa import referencia_local
+    for tipo in ("W", "R", "N"):
+        for chave in ("amenity", "shop", "railway", "building", "highway"):
+            ref = referencia_local(dict(osm_type=tipo, osm_id=123, osm_key=chave))
+            assert ref == (tipo + "123" if tipo != "N" and chave != "highway" else None)
+
+
+def test_entradas_consultam_apenas_contorno(monkeypatch):
+    from backend.src import entradas_mapa as mapa
+    from urllib.parse import parse_qs, urlsplit
+    consultas = []
+
+    def http(url):
+        consultas.append(parse_qs(urlsplit(url).query)["data"][0])
+        return {"elements": []}
+
+    for ref in ("W321", "R654"):
+        monkeypatch.setattr(mapa, "_ultima", -10)
+        assert mapa.consultar(ref, http) == []
+        assert mapa.consultar(ref, http) == []
+    assert len(consultas) == 2
+    assert "way(321);" in consultas[0]
+    assert 'rel(654)["type"="multipolygon"];way(r:"outer");' in consultas[1]
+    assert all('node(w)["entrance"]' in q and "around" not in q for q in consultas)
+
+
+def test_restritas_omitidas_e_portoes_distintos():
+    from backend.src.entradas_mapa import extrair
+    def porta(i, **tags):
+        return dict(type="node", id=i, lat=-23.5, lon=-46.6-i/1000, tags={"entrance": "yes", **tags})
+    res = extrair({"elements": [porta(1), porta(2), porta(2), porta(3, entrance="main"),
+          porta(4, access="private"), porta(5, entrance="exit"), porta(6, locked="yes"),
+          porta(7, foot="no"), porta(8, entrance="emergency"), porta(9, entrance="service"),
+          porta(10, access="no"), porta(11, entrance="no"), porta(12, entrance="staff"),
+          porta(13, **{"access:conditional": "no @ night"}), {}, None]})
+    assert [e["id"] for e in res] == [3, 1, 2]
+    assert res[1]["nome"] != res[2]["nome"]
+
+
+def test_erro_parcial_e_referencia_invalida():
+    import pytest
+    from fastapi.testclient import TestClient
+    from backend.src.api import app
+    from backend.src.entradas_mapa import extrair
+    with pytest.raises(HTTPException):
+        extrair({"remark": "timeout", "elements": []})
+    assert TestClient(app).get("/enderecos/entradas", params={"ref":"W12;out;"}).status_code == 422
