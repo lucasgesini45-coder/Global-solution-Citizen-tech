@@ -42,6 +42,8 @@ def extrair(dados):
         if not isinstance(item, dict) or item.get("type") != "node":
             continue
         tags = item.get("tags")
+        if isinstance(tags, dict) and "entrance" not in tags and tags.get("barrier") == "gate":
+            tags = {**tags, "entrance": "yes"}
         lat, lon, codigo = item.get("lat"), item.get("lon"), item.get("id")
         if not isinstance(tags, dict) or not entrada_permitida(tags) or type(codigo) is not int:
             continue
@@ -52,6 +54,8 @@ def extrair(dados):
         tipo = tags["entrance"]
         titulo = {"main": "Entrada principal", "secondary": "Entrada secundária",
                   "staircase": "Entrada com escada"}.get(tipo, "Entrada")
+        if tags.get("barrier") == "gate" and tipo == "yes":
+            titulo = "Portão"
         partes = [titulo]
         for campo in ("ref", "name", "addr:street", "addr:housenumber"):
             valor = tags.get(campo)
@@ -64,7 +68,7 @@ def extrair(dados):
     saida = sorted(entradas.values(), key=lambda e: (not e["nome"].startswith("Entrada principal"), e["nome"], e["id"]))
     nomes = [e["nome"] for e in saida]
     for e in saida:
-        if nomes.count(e["nome"]) > 1 or e["nome"] == "Entrada":
+        if nomes.count(e["nome"]) > 1 or e["nome"] in ("Entrada", "Portão"):
             e["nome"] += f' ({e["lat"]:.6f}, {e["lon"]:.6f})'
     return saida
 
@@ -75,7 +79,7 @@ def _consultar(ref, intervalo, http):
     codigo = int(ref[1:])
     objeto = (f"way({codigo});" if ref[0] == "W" else
               f'rel({codigo})["type"="multipolygon"];way(r:"outer");')
-    consulta = '[out:json][timeout:8];' + objeto + 'node(w)["entrance"];out body;'
+    consulta = '[out:json][timeout:8];' + objeto + '(node(w)["entrance"];node(w)["barrier"="gate"];);out body;'
     with _lock:
         if time.monotonic() - _ultima < 1.2:
             raise HTTPException(429, "Aguarde um instante para consultar outras entradas.")

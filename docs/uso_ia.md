@@ -519,3 +519,7 @@ A IA auxiliou na normalização de nomes, distinção de acessos, conservação 
 ## Entradas mapeadas por estabelecimento
 
 A IA auxiliou na integração entre Photon e Overpass, na seleção de portões e nos testes com respostas simuladas. A consulta usa o contorno do próprio objeto. Os testes verificam a separação de portões, restrições mapeadas, falha do provedor e coordenadas enviadas ao cálculo da rota. A consulta externa de verificação expirou. Falta validar a cobertura real no Safari e conferir as condições físicas. Nenhuma entrada é classificada como acessível apenas por aparecer no mapa.
+
+## Falhas de consulta de portões
+
+A IA auxiliou no diagnóstico e na implementação do catálogo por referência, no tratamento de números agrupados e nos testes. A consulta real ao Photon para Hospital Albert Einstein Morumbi retornou W75490092. O endereço da maternidade retornou 627/701, testado como ponto aproximado. O Overpass principal retornou HTTP 503 no ambiente de desenvolvimento. O teste de interface simulou a indisponibilidade e a seleção do endereço agrupado. A equipe ainda deve conferir no local a posição das entradas e as condições de acessibilidade.

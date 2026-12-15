@@ -10,21 +10,23 @@ def normalizar(valor):
                            if not unicodedata.combining(c)).split())
 
 
-def buscar_acessos(consulta):
+def buscar_acessos(consulta, *, ref=None):
     caminho = Path(__file__).resolve().parents[1] / 'data' / 'acessos_locais.json'
     catalogo = json.loads(caminho.read_text(encoding='utf-8'))
     texto = normalizar(consulta)
-    if len(texto) < 4:
+    if not ref and len(texto) < 4:
         return []
     def tokens(frase):
         frase = re.sub(r"^av\.?\s+", "avenida ", normalizar(frase))
         return set(re.findall(r"\w+", frase)) - {"de", "da", "do", "e", "em", "no", "na", "saida", "entrada", "acesso"}
 
     palavras = tokens(texto)
-    if not palavras or palavras <= {"hospital", "bloco", "morumbi", "albert", "israelita", "sao", "paulo", "rua", "avenida"}:
+    if not ref and (not palavras or palavras <= {"hospital", "bloco", "morumbi", "albert", "israelita", "sao", "paulo", "rua", "avenida"}):
         return []
     saida = []
     for local in catalogo["locais"]:
+        if ref and ref != local.get("ref_entradas"):
+            continue
         nomes = [local["nome"], *local.get("apelidos", [])]
         for acesso in local["acessos"]:
             termos = [acesso["nome"], *acesso.get("termos_busca", [])]

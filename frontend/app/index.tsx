@@ -21,7 +21,7 @@ function Text(props: React.ComponentProps<typeof RNText>) {
 type Icon = React.ComponentProps<typeof Ionicons>["name"];
 type Modal = "todos"|"ferroviario"|"onibus"|"ape";
 type Acesso = {id:string;nome:string;endereco:string;detalhe:string;fonte:string;aviso:string};
-type Endereco = {ref_entradas?:string;entrada_mapa?:boolean;logradouro?:string;cidade?:string;acesso_documentado?:Acesso;nome:string;lat:number;lon:number;fonte:string;numero_solicitado?:string|null;numero_confirmado?:boolean;aviso_numero?:string|null};
+type Endereco = {acessos_documentados?:Acesso[];numero_compartilhado?:boolean;ref_entradas?:string;entrada_mapa?:boolean;logradouro?:string;cidade?:string;acesso_documentado?:Acesso;nome:string;lat:number;lon:number;fonte:string;numero_solicitado?:string|null;numero_confirmado?:boolean;aviso_numero?:string|null};
 type Trecho = {geometria_sem_deslocamento?:boolean;aviso_geometria?:string|null;modal:string;linha?:string|null;cor_linha?:string|null;paradas?:{nome:string;lat:number;lon:number}[];destino_linha?:string|null;de:string;para:string;tempo_min:number;trajeto:number[][]};
 type Resultado = {alternativas?:Resultado[];aviso_alternativas?:string;tipo:string;fonte:string;tempo_min:number;distancia_m:number|null;tarifa_centavos:number|null;seguranca:{status:string};trajeto:number[][];trechos?:Trecho[];aviso:string;modal?:string;caminhada_m?:number|null;caminhada_longa?:boolean;acessibilidade?:{status:string;aviso:string;solicitou_sem_degraus?:boolean}};
 type Consulta = {resposta:string;origem_resposta:string;fontes:{referencia:string;data_verificacao:string}[];sugestoes:string[];aviso:string|null;rota:Resultado|null};
@@ -40,30 +40,40 @@ function Icone({name,color="#5e62bd",size=20}:{name:Icon;color?:string;size?:num
  return <Ionicons name={name} color={color} size={size} accessible={false} aria-hidden={true}/>;
 }
 
-function EntradasMapa({local,selecionar}:{local:Endereco;selecionar:(p:Endereco)=>void}){
+function EntradasMapa({local,selecionar,buscarAcesso}:{local:Endereco;selecionar:(p:Endereco)=>void;buscarAcesso:(a:Acesso)=>void}){
+ const [tentativa,repetir]=useState(0);
+ const [falhou,marcarFalha]=useState(false);
  const [aberto,abrir]=useState(false);
  const [opcoes,atualizar]=useState<Endereco[]>([]);
  const [aviso,informar]=useState("");
  useEffect(()=>{
    if(!aberto||!local.ref_entradas)return;
    const controle=new AbortController();
-   informar("Consultando entradas…");
+   marcarFalha(false);
+   informar("Consultando portões no mapa…");
    atualizar([]);
    (async()=>{
      try{
        const r=await fetch(API+"/enderecos/entradas?ref="+encodeURIComponent(local.ref_entradas!),{signal:controle.signal});
-       if(!r.ok)throw Error();
+       if(!r.ok){
+         if(controle.signal.aborted)return;
+         marcarFalha(true);
+         informar(r.status===429?"Muitas consultas seguidas. Aguarde alguns segundos e tente novamente.":
+           r.status===404?"Atualize e reinicie a API para consultar entradas.":
+           "Não foi possível consultar as entradas. O serviço do mapa está indisponível. Você pode usar o endereço geral.");
+         return;
+       }
        const dados=await r.json();
        if(controle.signal.aborted)return;
        const itens:Endereco[]=dados.entradas.filter((e:Endereco)=>e.nome&&Number.isFinite(e.lat)&&Number.isFinite(e.lon));
        atualizar(itens);
        informar(itens.length?"Confira o portão antes de escolher. A abertura e o acesso sem escadas não foram verificados. © OpenStreetMap contributors":"Nenhuma entrada identificada no mapa. Você pode usar o endereço geral ou marcar o ponto no mapa.");
      }catch{
-       if(!controle.signal.aborted)informar("Não foi possível consultar as entradas. Feche e tente novamente ou use o endereço geral.");
+       if(!controle.signal.aborted){marcarFalha(true);informar("Não foi possível consultar as entradas. Confira a conexão com o aplicativo.");}
      }
    })();
    return ()=>controle.abort();
- },[aberto,local]);
+ },[aberto,local,tentativa]);
  return <View style={{paddingHorizontal:12}}>
    <Pressable accessibilityRole="button" accessibilityState={{expanded:aberto}}
      accessibilityLabel={(aberto?"Fechar entradas de ":"Ver entradas de ")+local.nome}
@@ -71,7 +81,20 @@ function EntradasMapa({local,selecionar}:{local:Endereco;selecionar:(p:Endereco)
      <Text style={{color:"#145a94"}}>{aberto?"Fechar entradas":"Ver entradas no mapa do local"}</Text>
    </Pressable>
    {aberto&&<View>
+     {!!local.acessos_documentados?.length&&<View>
+       <Text style={s.dropText}>Acessos informados pela instituição</Text>
+       {local.acessos_documentados.map(a=><Pressable key={a.id} accessibilityRole="button"
+         accessibilityLabel={"Consultar endereço de "+a.nome} onPress={()=>buscarAcesso(a)}
+         style={{paddingVertical:12,minHeight:48}}>
+         <Text style={{color:"#145a94"}}>{a.nome}</Text>
+         <Text style={s.hint}>{a.endereco}. {a.detalhe}</Text>
+         <Text style={s.hint}>Buscar endereço aproximado deste acesso</Text>
+       </Pressable>)}
+     </View>}
      <Text accessibilityLiveRegion="polite" style={s.hint}>{aviso}</Text>
+     {falhou&&<Pressable accessibilityRole="button" onPress={()=>repetir(n=>n+1)} style={{minHeight:48,justifyContent:"center"}}>
+       <Text style={{color:"#145a94"}}>Tentar consultar portões novamente</Text>
+     </Pressable>}
      {opcoes.map((e,i)=><Pressable key={i} accessibilityRole="button" accessibilityLabel={"Escolher "+e.nome+" de "+local.nome}
        style={{minHeight:48,paddingVertical:10}} onPress={()=>selecionar({...e,nome:local.nome+" — "+e.nome,entrada_mapa:true})}>
        <Text style={s.dropText}>{e.nome}</Text>
@@ -110,7 +133,7 @@ function CampoEndereco({titulo,valor,mudar,selecionar,escolhido,placeholder}:{
        setAcessos(Array.isArray(data.acessos)?data.acessos:[]);
        const pontos:Endereco[]=Array.isArray(data.resultados)?data.resultados.filter((p:Endereco)=>Number.isFinite(p.lat)&&Number.isFinite(p.lon)).slice(0,8):[];
        const normalizar=(v:string)=>v.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().trim().replace(/^av\.?\s+/,"avenida ").replace(/^r\.?\s+/,"rua ");
-       const opcoes=acessoEscolhido?pontos.filter(p=>p.numero_confirmado===true&&
+       const opcoes=acessoEscolhido?pontos.filter(p=>(p.numero_confirmado===true||p.numero_compartilhado===true)&&
          normalizar(p.logradouro||"")===normalizar(acessoEscolhido.endereco.split(",")[0])&&
          normalizar(p.cidade||"")===normalizar(acessoEscolhido.endereco.split(",").slice(-1)[0])):pontos;
        setLista(opcoes);
@@ -151,11 +174,13 @@ function CampoEndereco({titulo,valor,mudar,selecionar,escolhido,placeholder}:{
      </View>)}
    </View>}
    {!!lista.length && <View style={s.drop} accessibilityLabel={"Sugestões de "+titulo}>
-     {lista.map((end,i)=><View key={end.ref_entradas||i}><Pressable style={s.dropItem} onPress={()=>{selecionar({...end,...(acessoEscolhido?{acesso_documentado:acessoEscolhido}:{})});setLista([]);setAcessos([]);setMensagem("");}} accessibilityRole="button" accessibilityLabel={"Selecionar "+end.nome}>
+     {lista.map((end,i)=><View key={end.ref_entradas||i}><Pressable style={s.dropItem} onPress={()=>{selecionar({...end,...(acessoEscolhido?{acesso_documentado:acessoEscolhido}:{})});setLista([]);setAcessos([]);setMensagem("");}} accessibilityRole="button" accessibilityLabel={(end.numero_compartilhado?"Usar ponto aproximado de ":"Selecionar ")+end.nome}>
        <Icone name="location-outline" color="#5b67b2" size={17}/>
        <View style={{flex:1}}><Text style={s.dropText}>{end.nome}</Text>{end.aviso_numero&&<Text style={s.hint}>{end.aviso_numero}</Text>}</View>
      </Pressable>
-     {end.ref_entradas&&!acessoEscolhido&&!end.aviso_numero&&<EntradasMapa local={end} selecionar={p=>{
+     {end.ref_entradas&&!acessoEscolhido&&!end.aviso_numero&&<EntradasMapa local={end} buscarAcesso={a=>{
+       setAcessoEscolhido(a);setNumero("");setLista([]);setAcessos([]);mudar(a.endereco);
+     }} selecionar={p=>{
        selecionar(p);setLista([]);setAcessos([]);setMensagem("");
      }}/>}
      </View>)}

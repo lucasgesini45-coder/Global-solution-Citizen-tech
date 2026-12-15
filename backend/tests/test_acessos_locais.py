@@ -99,3 +99,29 @@ def test_erro_parcial_e_referencia_invalida():
     with pytest.raises(HTTPException):
         extrair({"remark": "timeout", "elements": []})
     assert TestClient(app).get("/enderecos/entradas", params={"ref":"W12;out;"}).status_code == 422
+
+
+def test_acessos_documentados_por_objeto_sem_confundir_unidades(monkeypatch):
+    monkeypatch.setattr(api, "_buscar_cache", lambda _: [
+        {"ref_entradas": "W75490092"}, {"ref_entradas": "R75490092"}, {"ref_entradas": "W123"}])
+    a, b, c = api.sugestoes("Hospital")["resultados"]
+    assert len(a["acessos_documentados"]) == 2
+    assert "acessos_documentados" not in b and "acessos_documentados" not in c
+
+
+def test_numero_compartilhado_nao_confirma_porta(monkeypatch):
+    monkeypatch.setattr(api, "_buscar_cache", lambda _: [
+        {"numero": "627/701"}, {"numero": "1701"}, {"numero": "627/7010"}, {"numero": "701"}])
+    a, b, c, d = api.sugestoes("Avenida Albert Einstein, 701, Morumbi, São Paulo")["resultados"]
+    assert a["numero_compartilhado"] and not a["numero_confirmado"]
+    assert "aproximado" in a["aviso_numero"]
+    assert not b.get("numero_compartilhado") and not c.get("numero_compartilhado")
+    assert d["numero_confirmado"] and d["aviso_numero"] is None
+
+
+def test_portao_no_contorno_respeita_restricoes():
+    from backend.src.entradas_mapa import extrair
+    itens = [dict(type="node", id=i, lat=-23.5, lon=-46.6, tags={"barrier":"gate", **t})
+             for i, t in enumerate([{}, {"entrance":"exit"}, {"access":"private"}, {"foot":"no"}])]
+    entradas = extrair({"elements": itens})
+    assert len(entradas) == 1 and entradas[0]["nome"].startswith("Portão")

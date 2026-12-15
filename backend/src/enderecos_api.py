@@ -207,8 +207,21 @@ def sugestoes(q: str = Query(min_length=4, max_length=120), numero: str = ""):
         return {"resultados": [], "acessos": acessos, "fonte": "Catálogo de acessos documentados",
                 "aviso": "A busca no mapa está indisponível. Consulte os acessos documentados; nenhuma coordenada foi presumida."}
     for item in resultados:
+        if item.get("ref_entradas"):
+            documentados = buscar_acessos("", ref=item["ref_entradas"])
+            if documentados:
+                item["acessos_documentados"] = documentados
         item["numero_solicitado"] = numero or None
         item["numero_confirmado"] = bool(numero and str(item.get("numero") or "").casefold() == numero.casefold())
+        numeros = str(item.get("numero") or "")
+        if (numero and re.fullmatch(r"[0-9]+(?:\s*[/;]\s*[0-9]+)+", numeros)
+                and numero in re.split(r"\s*[/;]\s*", numeros)):
+            item["numero_compartilhado"] = True
+            item["aviso_numero"] = (
+                f"Ponto aproximado. O mapa agrupa os números {numeros}. "
+                f"Confirme no local a entrada do número {numero}."
+            )
+            continue
         item["aviso_numero"] = (
             "Número não confirmado pela fonte. Confira o ponto no mapa antes de calcular."
             if numero and not item["numero_confirmado"] else None

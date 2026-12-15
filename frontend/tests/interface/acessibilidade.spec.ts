@@ -336,3 +336,22 @@ test('falha de entradas mantém a escolha do endereço geral',async({page})=>{
   await expect(campo).toHaveValue('Universidade Exemplo');
   await expect(page.getByText(/Não foi possível consultar as entradas/)).toHaveCount(0);
 });
+
+test('acessos do hospital continuam disponíveis com erro 503 e número agrupado',async({page})=>{
+  await preparar(page);
+  const acesso={id:'D',nome:'Maternidade Bloco D',endereco:'Avenida Albert Einstein, 701, Morumbi, São Paulo',detalhe:'3º andar',aviso:'Confira a porta.'};
+  await page.route('**/enderecos/sugestoes?**',r=>{
+    const numero=new URL(r.request().url()).searchParams.get('q')?.includes('701');
+    const item=numero?{nome:'Avenida Albert Einstein, 627/701',logradouro:'Avenida Albert Einstein',cidade:'São Paulo',
+      numero_confirmado:false,numero_compartilhado:true,numero_solicitado:'701',aviso_numero:'Ponto aproximado. Confira a entrada.'}:
+      {nome:'Einstein Morumbi',ref_entradas:'W75490092',acessos_documentados:[acesso]};
+    return r.fulfill({json:{resultados:[{...item,lat:-23.6,lon:-46.71}]}});
+  });
+  await page.route('**/enderecos/entradas?**',r=>r.fulfill({status:503,json:{}}));
+  await page.getByRole('textbox',{name:'DESTINO',exact:true}).fill('Einstein');
+  await page.getByRole('button',{name:'Ver entradas de Einstein Morumbi'}).click();
+  await expect(page.getByText(/O serviço do mapa está indisponível/)).toBeVisible();
+  await page.getByRole('button',{name:'Consultar endereço de Maternidade Bloco D'}).click();
+  await page.getByRole('button',{name:'Usar ponto aproximado de Avenida Albert Einstein, 627/701'}).click();
+  await expect(page.getByText(/Número solicitado: 701. Ponto aproximado/)).toBeVisible();
+});
