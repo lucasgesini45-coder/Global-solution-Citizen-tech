@@ -511,3 +511,7 @@ Validação: 22 novos testes passaram; suíte completa com 389 testes e 30 subte
 Implementação com auxílio de IA: botão para baixar somente a alternativa selecionada, preservando etapas, coordenadas e campos recebidos. O arquivo identifica horário de recebimento/exportação, mantém avisos e uso operacional não autorizado. Não exporta histórico do chat ou outras alternativas. O download é local; não aprova acessibilidade nem cria IDs ausentes.
 
 Limites: versão web; validação manual no Safari pendente. Identificadores completos do provedor e importação do arquivo para associação ainda precisam de desenvolvimento. Os testes de interface usam dados simulados, sem evidência física ou consulta real de transporte. Instruções em `docs/exportar_trajeto_avaliacao.md`.
+
+## Busca por entradas e exportação do itinerário
+
+A IA auxiliou na normalização de nomes, distinção de acessos, conservação de horários e IDs do transporte e testes automatizados com dados simulados. O catálogo piloto cobre dois setores do Einstein Morumbi. Éster e Esther Safra são termos de pesquisa informados pelo usuário. A equipe ainda precisa conferir os pontos das portas, a disponibilidade de acessos sem degraus e o funcionamento no Safari com o provedor real. Ver docs/acessos_e_metadados_trajeto.md.

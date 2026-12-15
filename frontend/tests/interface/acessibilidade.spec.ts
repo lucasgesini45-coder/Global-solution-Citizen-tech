@@ -276,3 +276,30 @@ test('exporta rota única sem inventar identificadores',async({page})=>{
   expect(documento.rota).toEqual(rota);
   expect(documento.rota.trechos[0]).not.toHaveProperty('id_trecho');
 });
+
+test('acesso documentado exige escolher ponto e preserva aviso',async({page})=>{
+  await preparar(page);
+  await page.route('**/enderecos/sugestoes?**',async r=>{
+    const q=new URL(r.request().url()).searchParams.get('q')||'';
+    if(q.includes('701')) await r.fulfill({json:{resultados:[{nome:'Outro endereço',lat:-23.6,lon:-46.71,logradouro:'Outra rua',cidade:'São Paulo',numero_confirmado:true},{nome:'Av. Albert Einstein, 701',logradouro:'Av. Albert Einstein',cidade:'São Paulo',numero_confirmado:true,lat:-23.6,lon:-46.71,fonte:'Simulada'}],acessos:[]}});
+    else await r.fulfill({json:{resultados:[],acessos:[{id:'D',nome:'Maternidade — Bloco D',endereco:'Avenida Albert Einstein, 701, São Paulo',detalhe:'Acesso documentado',fonte:'Simulada',aviso:'Ponto exato da porta não confirmado.'}]}});
+  });
+  await page.getByRole('textbox',{name:'ORIGEM',exact:true}).fill('maternidade éster safra');
+  await page.getByRole('button',{name:'Buscar endereço do acesso Maternidade — Bloco D',exact:true}).click();
+  await expect(page.getByRole('textbox',{name:'ORIGEM',exact:true})).toHaveValue('Avenida Albert Einstein, 701, São Paulo');
+  const correto=page.getByRole('button',{name:'Selecionar Av. Albert Einstein, 701',exact:true});
+  await expect(correto).toBeVisible();
+  await expect(page.getByRole('button',{name:'Selecionar Outro endereço'})).toHaveCount(0);
+  await correto.click();
+  await expect(page.getByText(/Ponto exato da porta não confirmado/)).toBeVisible();
+});
+
+test('caminhada com pontos iguais exibe etapa a conferir',async({page})=>{
+  await preparar(page);
+  const transferencia={...rota,trechos:[{...rota.trechos[0],trajeto:[[-23.55,-46.63],[-23.55,-46.63]],tempo_min:2}]};
+  await page.route('**/rotas/reais',r=>r.fulfill({json:transferencia}));
+  await buscar(page).click();
+  await expect(page.getByText('Etapa a conferir',{exact:true})).toBeVisible();
+  await expect(page.getByText(/isto não confirma passagem sem degraus/)).toBeVisible();
+  await expect(page.getByText('Caminhe de Origem teste até Destino teste',{exact:true})).toHaveCount(0);
+});

@@ -110,6 +110,17 @@ def decodificar_polilinha(geometry: dict) -> list[list[float]]:
     return coords
 
 
+def _metadados_provedor(obj, campos):
+    """Preserva textos da fonte sem sintetizar IDs ou interpretar horários."""
+    return {campo: obj.get(campo) if isinstance(obj.get(campo), str)
+            and obj[campo].strip() else None for campo in campos}
+
+
+def _duracao_segundos(obj):
+    valor = obj.get("duration")
+    return valor if type(valor) in (int, float) and math.isfinite(valor) and valor >= 0 else None
+
+
 def _trechos_viagem(viagem: dict) -> list[dict]:
     trechos = []
     for item in viagem.get("legs", []):
@@ -126,12 +137,26 @@ def _trechos_viagem(viagem: dict) -> list[dict]:
                     continue
                 lat, lon = place.get("lat"), place.get("lon")
                 if isinstance(lat, (int, float)) and isinstance(lon, (int, float)) and math.isfinite(lat) and math.isfinite(lon):
-                    paradas.append({"nome": str(place.get("name") or "Estação / parada"), "lat": lat, "lon": lon})
+                    paradas.append({"nome": str(place.get("name") or "Estação / parada"), "lat": lat, "lon": lon, "metadados_provedor": _metadados_provedor(place, ("stopId", "parentId", "arrival", "departure", "scheduledArrival", "scheduledDeparture", "tz", "track"))})
         linha, cor_linha = identificar_linha(item)
         distancia_m = item.get("distance") if modo == "WALK" else None
         if not isinstance(distancia_m, (int, float)) or not math.isfinite(distancia_m) or distancia_m < 0:
             distancia_m = None
+        sem_deslocamento = len({tuple(p) for p in trajeto}) < 2
         trechos.append({
+            "duracao_segundos": _duracao_segundos(item),
+            "metadados_provedor": {
+                **_metadados_provedor(item, ("agencyId", "routeId", "tripId", "directionId", "startTime", "endTime", "scheduledStartTime", "scheduledEndTime")),
+                "realTime": item.get("realTime") if type(item.get("realTime")) is bool else None,
+                "from": _metadados_provedor(a, ("stopId", "parentId", "tz", "track")),
+                "to": _metadados_provedor(b, ("stopId", "parentId", "tz", "track")),
+            },
+            "geometria_sem_deslocamento": sem_deslocamento,
+            "aviso_geometria": (
+                "O provedor não definiu um caminho entre pontos distintos nesta etapa. "
+                "Confira o local da transferência; isto não confirma passagem sem degraus."
+                if sem_deslocamento else None
+            ),
             "cor_linha": cor_linha,
             "distancia_m": round(distancia_m) if distancia_m is not None else None,
             "paradas": paradas,
@@ -338,6 +363,10 @@ def consultar_transitous(origem, destino, modal: str, priorizar_menos_caminhada:
         distancia = round(sum(distancias)) if len(distancias) == len(v.get("legs", [])) else None
         return {
             "tipo": "rota_real", "fonte": "Transitous / MOTIS (dados GTFS e OpenStreetMap)",
+            "duracao_segundos": _duracao_segundos(v),
+            "metadados_provedor": _metadados_provedor(v, ("id", "startTime", "endTime")),
+            "quantidade_etapas_provedor": len(v.get("legs", [])),
+            "quantidade_etapas_sem_geometria": len(v.get("legs", [])) - len(trechos),
             "modal": modal, "tempo_min": round(float(v.get("duration", 0)) / 60),
             "distancia_m": distancia, "tarifa_centavos": tarifa_da_viagem(v),
             "tarifa_fonte": "Transitous / MOTIS" if tarifa_da_viagem(v) is not None else None,

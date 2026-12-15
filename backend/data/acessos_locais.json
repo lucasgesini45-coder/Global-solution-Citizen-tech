@@ -1,0 +1,24 @@
+{
+  "versao": "1.0",
+  "locais": [{
+    "nome": "Hospital Israelita Albert Einstein Morumbi",
+    "apelidos": ["Hospital Albert Einstein", "Einstein Morumbi"],
+    "acessos": [{
+      "id": "einstein_morumbi_maternidade_d",
+      "nome": "Maternidade Einstein Morumbi — acesso Bloco D",
+      "endereco": "Avenida Albert Einstein, 701, Morumbi, São Paulo",
+      "detalhe": "Acesso pelo Bloco D, 3º andar. Confira a sinalização da maternidade.",
+      "termos_busca": ["Maternidade Einstein Morumbi Bloco D", "Maternidade Éster Safra Einstein Morumbi Bloco D", "Maternidade Esther Safra Einstein Morumbi Bloco D"],
+      "fonte": "https://www.einstein.br/n/unidades/einstein-morumbi",
+      "data_consulta_fonte": "2026-12-10"
+    }, {
+      "id": "einstein_morumbi_oncologia_a",
+      "nome": "Oncologia e Hematologia Einstein Morumbi — acesso Bloco A",
+      "endereco": "Rua Ruggero Fasano, 126, Morumbi, São Paulo",
+      "detalhe": "Bloco A, 3º subsolo. A finalidade deste acesso é distinta da maternidade; confirme o setor antes de escolher.",
+      "termos_busca": ["Oncologia Hematologia Einstein Morumbi Bloco A Família Dayan Daycoval"],
+      "fonte": "https://www.einstein.br/n/unidades/einstein-morumbi",
+      "data_consulta_fonte": "2026-12-10"
+    }]
+  }]
+}

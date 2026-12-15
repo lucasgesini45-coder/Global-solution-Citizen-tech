@@ -18,6 +18,7 @@ from urllib.parse import urlencode
 from urllib.request import Request, urlopen
 
 from fastapi import APIRouter, HTTPException, Query
+from backend.src.acessos_locais import buscar_acessos
 from pydantic import BaseModel, Field
 
 router = APIRouter(tags=["Endereços e rotas reais"])
@@ -83,7 +84,7 @@ def _consultas_endereco(consulta):
     consultas = [consulta if explicita else consulta + ", São Paulo"]
     texto = _texto_busca(consulta)
     prefixos = ("rua ", "avenida ", "av. ", "av ", "r. ", "travessa ", "alameda ",
-                "hospital ", "clinica ", "shopping ", "estacao ", "praca ", "estrada ")
+                "hospital ", "maternidade ", "clinica ", "shopping ", "estacao ", "praca ", "estrada ")
     # Nomes curtos também podem designar um logradouro, não só uma cidade.
     if not explicita and not texto.startswith(prefixos) and len(texto.split()) <= 3:
         consultas.append("Rua " + consulta + ", São Paulo")
@@ -130,6 +131,13 @@ def _buscar_cache(consulta: str) -> list[dict]:
         nome_local = props.get("name")
         numero = props.get("housenumber")
         partes = []
+        if props.get("osm_key") == "entrance":
+            tipo = props.get("osm_value")
+            if tipo in ("no", "exit", "service", "emergency", "private") or props.get("access") in ("private", "no"):
+                continue
+            rotulo = "Entrada principal" if tipo == "main" else "Entrada"
+            referencia = props.get("ref")
+            partes.append(f"{rotulo} {referencia}" if referencia else rotulo)
         if nome_local:
             partes.append(str(nome_local))
         if rua and str(rua).casefold() != str(nome_local or "").casefold():
@@ -183,7 +191,14 @@ def sugestoes(q: str = Query(min_length=4, max_length=120), numero: str = ""):
             consulta += ", " + numero
     if len(consulta) < 4:
         return {"resultados": [], "fonte": "OpenStreetMap/Photon"}
-    resultados = [dict(item) for item in _buscar_cache(consulta)]
+    acessos = buscar_acessos(q)
+    try:
+        resultados = [dict(item) for item in _buscar_cache(consulta)]
+    except HTTPException:
+        if not acessos:
+            raise
+        return {"resultados": [], "acessos": acessos, "fonte": "Catálogo de acessos documentados",
+                "aviso": "A busca no mapa está indisponível. Consulte os acessos documentados; nenhuma coordenada foi presumida."}
     for item in resultados:
         item["numero_solicitado"] = numero or None
         item["numero_confirmado"] = bool(numero and str(item.get("numero") or "").casefold() == numero.casefold())
@@ -191,7 +206,7 @@ def sugestoes(q: str = Query(min_length=4, max_length=120), numero: str = ""):
             "Número não confirmado pela fonte. Confira o ponto no mapa antes de calcular."
             if numero and not item["numero_confirmado"] else None
         )
-    return {"resultados": resultados, "fonte": "OpenStreetMap/Photon"}
+    return {"resultados": resultados, "acessos": acessos, "fonte": "OpenStreetMap/Photon"}
 
 
 class Coordenadas(BaseModel):

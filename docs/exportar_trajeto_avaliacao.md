@@ -14,7 +14,7 @@ O arquivo contém somente a alternativa selecionada: fonte, etapas, traçado, te
 - `uso_operacional_autorizado`: false. Exportar não libera uma rota acessível.
 - `limitacoes`: limites da documentação e da geometria recebida.
 
-Os identificadores só são preservados se estiverem presentes na resposta recebida. Atualmente o adaptador Transitous não repassa todos os IDs de viagem, operador e parada necessários para a associação do motor. Nomes não substituem esses IDs. O arquivo permite conferir o traçado, mas a associação automática completa ainda requer evolução do adaptador e revisão dos acessos.
+O adaptador Transitous preserva os identificadores e horários disponíveis em metadados_provedor. Nomes não substituem IDs. A associação automática com evidências ainda exige adaptação e revisão dos acessos. Consulte docs/acessos_e_metadados_trajeto.md.
 
 O documento não é uma base de acessibilidade, nem um formulário COLETA_PENDENTE. Não enviar diretamente ao validador `preparar_coleta_acessibilidade.py --validar`. A importação e conversão desse novo contrato serão uma etapa posterior, com validação de estrutura e sem inventar informações ausentes.
 

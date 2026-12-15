@@ -20,8 +20,9 @@ function Text(props: React.ComponentProps<typeof RNText>) {
 
 type Icon = React.ComponentProps<typeof Ionicons>["name"];
 type Modal = "todos"|"ferroviario"|"onibus"|"ape";
-type Endereco = {nome:string;lat:number;lon:number;fonte:string;numero_solicitado?:string|null;numero_confirmado?:boolean;aviso_numero?:string|null};
-type Trecho = {modal:string;linha?:string|null;cor_linha?:string|null;paradas?:{nome:string;lat:number;lon:number}[];destino_linha?:string|null;de:string;para:string;tempo_min:number;trajeto:number[][]};
+type Acesso = {id:string;nome:string;endereco:string;detalhe:string;fonte:string;aviso:string};
+type Endereco = {logradouro?:string;cidade?:string;acesso_documentado?:Acesso;nome:string;lat:number;lon:number;fonte:string;numero_solicitado?:string|null;numero_confirmado?:boolean;aviso_numero?:string|null};
+type Trecho = {geometria_sem_deslocamento?:boolean;aviso_geometria?:string|null;modal:string;linha?:string|null;cor_linha?:string|null;paradas?:{nome:string;lat:number;lon:number}[];destino_linha?:string|null;de:string;para:string;tempo_min:number;trajeto:number[][]};
 type Resultado = {alternativas?:Resultado[];aviso_alternativas?:string;tipo:string;fonte:string;tempo_min:number;distancia_m:number|null;tarifa_centavos:number|null;seguranca:{status:string};trajeto:number[][];trechos?:Trecho[];aviso:string;modal?:string;caminhada_m?:number|null;caminhada_longa?:boolean;acessibilidade?:{status:string;aviso:string;solicitou_sem_degraus?:boolean}};
 type Consulta = {resposta:string;origem_resposta:string;fontes:{referencia:string;data_verificacao:string}[];sugestoes:string[];aviso:string|null;rota:Resultado|null};
 type RotaDemo = {ordem:number;tempo_total_min:number;espera_min:number;caminhada_m:number;baldeacoes:number;saida:string;chegada:string;custo:{centavos:number|null;confirmado:boolean};seguranca:{status:string};acessibilidade:string;trechos:{tipo:string;modal:string|null;linha:string|null}[]};
@@ -44,11 +45,14 @@ function CampoEndereco({titulo,valor,mudar,selecionar,escolhido,placeholder}:{
  escolhido:Endereco|null;placeholder:string;
 }) {
  const [lista,setLista]=useState<Endereco[]>([]);
+ const [acessos,setAcessos]=useState<Acesso[]>([]);
+ const [acessoEscolhido,setAcessoEscolhido]=useState<Acesso|null>(null);
  const [numero,setNumero]=useState("");
  useEffect(()=>{if(escolhido)setNumero(escolhido.numero_solicitado||"");},[escolhido]);
  const [buscando,setBuscando]=useState(false);
  const [mensagem,setMensagem]=useState("");
  useEffect(()=>{
+   setAcessos([]);setLista([]);
    if(escolhido || valor.trim().length<4){setLista([]);setMensagem("");setBuscando(false);return;}
    const controller=new AbortController();
    const timer=setTimeout(async()=>{
@@ -63,29 +67,50 @@ function CampoEndereco({titulo,valor,mudar,selecionar,escolhido,placeholder}:{
        }
        const data=await resp.json();
        if(controller.signal.aborted)return;
-       setLista(Array.isArray(data.resultados)?data.resultados.filter((p:Endereco)=>Number.isFinite(p.lat)&&Number.isFinite(p.lon)).slice(0,8):[]);
-       if(!data.resultados?.length)setMensagem("Nenhum endereço encontrado. Experimente informar rua e bairro ou cidade.");
+       setAcessos(Array.isArray(data.acessos)?data.acessos:[]);
+       const pontos:Endereco[]=Array.isArray(data.resultados)?data.resultados.filter((p:Endereco)=>Number.isFinite(p.lat)&&Number.isFinite(p.lon)).slice(0,8):[];
+       const normalizar=(v:string)=>v.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().trim().replace(/^av\.?\s+/,"avenida ").replace(/^r\.?\s+/,"rua ");
+       const opcoes=acessoEscolhido?pontos.filter(p=>p.numero_confirmado===true&&
+         normalizar(p.logradouro||"")===normalizar(acessoEscolhido.endereco.split(",")[0])&&
+         normalizar(p.cidade||"")===normalizar(acessoEscolhido.endereco.split(",").slice(-1)[0])):pontos;
+       setLista(opcoes);
+       if(!opcoes.length&&acessoEscolhido)setMensagem("O mapa não confirmou a rua, o número e a cidade deste acesso. Confira o endereço ou marque o ponto no mapa.");
+       else if(!opcoes.length&&!data.acessos?.length)setMensagem("Nenhum endereço encontrado. Experimente informar rua e bairro ou cidade.");
      }catch(e){if(!controller.signal.aborted){setLista([]);setMensagem("Não foi possível acessar a busca em "+API+". Verifique se a API está iniciada.");}}
      finally{if(!controller.signal.aborted)setBuscando(false);}
    },850);
    return ()=>{clearTimeout(timer);controller.abort();};
- },[valor,escolhido,numero]);
+ },[valor,escolhido,numero,acessoEscolhido]);
  return <View style={s.autocomplete}>
    <Text style={s.inputLabel}>{titulo} {escolhido && <Icone name="checkmark-circle" color="#3d9a81" size={14}/>}</Text>
    <View style={s.inputWrap}>
      <Icone name="location-outline" size={20} color="#0069d2"/>
-     <TextInput accessibilityLabel={titulo} value={valor} onChangeText={mudar}
+     <TextInput accessibilityLabel={titulo} value={valor} onChangeText={texto=>{setAcessoEscolhido(null);mudar(texto);}}
        placeholder={placeholder} placeholderTextColor="#99a4c0" style={s.textInput}/>
      {buscando && <ActivityIndicator size="small" color="#635fbe"/>}
    </View>
    <View style={[s.inputWrap,{marginTop:6}]}>
      <TextInput accessibilityLabel={"Número do imóvel de "+titulo} value={numero}
-       onChangeText={texto=>{setNumero(texto);mudar(valor);setLista([]);}}
+       onChangeText={texto=>{setAcessoEscolhido(null);setNumero(texto);mudar(valor);setLista([]);}}
        placeholder="Número do imóvel (opcional)" placeholderTextColor="#667c92" style={s.textInput}/>
    </View>
    {escolhido?.aviso_numero && <Text accessibilityRole="alert" style={s.hint}>{"Número solicitado: "+escolhido.numero_solicitado+". "+escolhido.aviso_numero}</Text>}
+   {(escolhido?.acesso_documentado||(!escolhido&&acessoEscolhido))&&<Text style={s.hint}>{(escolhido?.acesso_documentado||acessoEscolhido)?.nome}. {(escolhido?.acesso_documentado||acessoEscolhido)?.aviso}</Text>}
+   {!escolhido&&!acessoEscolhido&&!!acessos.length&&<View style={s.drop}>
+     <Text style={s.hint}>Escolha o setor ou acesso que você procura:</Text>
+     {acessos.map(acesso=><View key={acesso.id} style={{padding:10,gap:5}}>
+       <Text style={s.dropText}>{acesso.nome}</Text>
+       <Text style={s.hint}>{acesso.endereco}. {acesso.detalhe}</Text>
+       <Text style={s.hint}>{acesso.aviso}</Text>
+       <Pressable accessibilityRole="button" accessibilityLabel={"Buscar endereço do acesso "+acesso.nome} onPress={()=>{
+         setAcessoEscolhido(acesso);setNumero("");setLista([]);setAcessos([]);mudar(acesso.endereco);
+       }} style={{padding:10,borderWidth:1,borderColor:"#1767ad",borderRadius:8}}>
+         <Text style={{color:"#145a94"}}>Buscar endereço deste acesso</Text>
+       </Pressable>
+     </View>)}
+   </View>}
    {!!lista.length && <View style={s.drop} accessibilityLabel={"Sugestões de "+titulo}>
-     {lista.map((end,i)=><Pressable key={i} style={s.dropItem} onPress={()=>{selecionar(end);setLista([]);setMensagem("");}} accessibilityRole="button" accessibilityLabel={"Selecionar "+end.nome}>
+     {lista.map((end,i)=><Pressable key={i} style={s.dropItem} onPress={()=>{selecionar({...end,...(acessoEscolhido?{acesso_documentado:acessoEscolhido}:{})});setLista([]);setAcessos([]);setMensagem("");}} accessibilityRole="button" accessibilityLabel={"Selecionar "+end.nome}>
        <Icone name="location-outline" color="#5b67b2" size={17}/>
        <View style={{flex:1}}><Text style={s.dropText}>{end.nome}</Text>{end.aviso_numero&&<Text style={s.hint}>{end.aviso_numero}</Text>}</View>
      </Pressable>)}
@@ -348,6 +373,7 @@ export default function Home(){
             </View>
             {(resultado.trechos||[]).map((t,i)=>{
               const walk=t.modal==="WALK";
+              const caminhoIndefinido=walk&&(t.geometria_sem_deslocamento===true||new Set(t.trajeto.map(p=>JSON.stringify(p))).size<2);
               const bus=t.modal==="BUS";
               const rail=!walk&&!bus;
               const cor=walk?"#5F6D7E":bus?"#0071e3":t.cor_linha||"#7155c8";
@@ -358,13 +384,14 @@ export default function Home(){
                     <Text style={{color:"#fff",fontWeight:"700",fontSize:11}}>{nome}</Text>
                   </View>
                   <Text style={{color:"#1d2633",fontWeight:"700",fontSize:13,flexShrink:1}}>
-                    {walk?"Caminhar":t.linha|| (bus?"Linha de ônibus não informada":"Linha ferroviária não informada")}
+                    {walk?(caminhoIndefinido?"Etapa a conferir":"Caminhar"):t.linha|| (bus?"Linha de ônibus não informada":"Linha ferroviária não informada")}
                   </Text>
                   <Text style={{color:"#60768f",fontSize:11}}>{t.tempo_min} min</Text>
                 </View>
                 <Text numberOfLines={mostrarDetalhes?undefined:3} style={{color:"#526a82",fontSize:12,marginTop:6,lineHeight:18}}>
-                  {walk?"Caminhe de "+t.de+" até "+t.para:bus?"Pegue o ônibus em "+t.de+" e desça em "+t.para:"Embarque em "+t.de+" e desça em "+t.para}
+                  {walk?(caminhoIndefinido?"Confira a ligação entre "+t.de+" e "+t.para:"Caminhe de "+t.de+" até "+t.para):bus?"Pegue o ônibus em "+t.de+" e desça em "+t.para:"Embarque em "+t.de+" e desça em "+t.para}
                 </Text>
+                {(t.aviso_geometria||caminhoIndefinido)&&<Text style={s.hint}>{t.aviso_geometria||"O provedor não definiu um caminho entre pontos distintos. Confira o local; isto não confirma passagem sem degraus."}</Text>}
                 {!!t.destino_linha&&<Text numberOfLines={2} style={{color:"#60768f",fontSize:11,marginTop:4}}>Sentido {t.destino_linha}</Text>}
                 {rail&&t.paradas&&t.paradas.length>2&&mostrarDetalhes&&<Text style={{color:"#60768f",fontSize:11,marginTop:4}}>Estações: {t.paradas.map(p=>p.nome).join(" · ")}</Text>}
               </View>;
