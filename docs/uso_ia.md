@@ -531,3 +531,7 @@ A interface apresenta modais em português e traduz os marcadores START e END ap
 A inspeção do cálculo de tarifas identificou regras fictícias em backend/tests/fixtures/tarifas_demo.json. Essas regras não servem como tarifa real. A integração seguinte requer uma base tarifária oficial vigente, identificação de operador por embarque e escolha do meio de pagamento e perfil tarifário. Tarifas ausentes do provedor permanecem indisponíveis. A avaliação criminal e a confirmação de acessibilidade continuam pendentes para os trajetos reais.
 
 Validação desta alteração inclui TypeScript e testes de interface com respostas simuladas. O teste verifica tradução, distância ausente e preservação dos marcadores originais na exportação.
+
+## Cenários de tarifa municipal
+
+A IA auxiliou na consulta das fontes SPTrans e na implementação de estimativas para dinheiro e Bilhete Único comum, separadas da tarifa informada pelo roteador. A identificação de ônibus municipais usa nome e domínio do operador. Uma consulta real do Transitous retornou SPTRANS e domínio www.sptrans.com.br nas linhas 775F-31 e 6291-10. A regra foi conferida em https://www.sptrans.com.br/tarifas. O prazo operacional de revisão foi definido para 31/12/2026, sem afirmar que seja o término oficial da tarifa. Metrô, trens, outros perfis e atualização automática estão pendentes. Ver docs/estimativas_tarifas.md para condições e cobertura dos testes.

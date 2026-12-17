@@ -379,3 +379,23 @@ test('compara caminhada e traduz termos preservando a exportação',async({page}
   expect(documento.rota.trechos[0].de).toBe('START');
   expect(documento.rota.trechos[0].modal).toBe('WALK');
 });
+
+test('mostra cenários de pagamento sem tratar a estimativa como tarifa confirmada',async({page})=>{
+  await preparar(page);
+  const estimativa={status:'estimativa',cenarios:[
+    {pagamento:'Bilhete Único comum',centavos:530},{pagamento:'Dinheiro',centavos:1060}
+  ],aviso:'Sem viagem anterior na integração.',fonte:'https://www.sptrans.com.br/tarifas',consultada_em:'2026-12-16'};
+  await page.route('**/rotas/reais',r=>r.fulfill({json:{...rota,modal:'todos',tarifa_centavos:null,estimativa_tarifa:estimativa}}));
+  await buscar(page).click();
+  await expect(page.getByText('Bilhete Único comum: R$ 5,30',{exact:true})).toBeVisible();
+  await expect(page.getByText('Dinheiro: R$ 10,60',{exact:true})).toBeVisible();
+  await expect(page.getByText('Custo estimado por pagamento',{exact:true})).toBeVisible();
+  const arquivo=page.waitForEvent('download');
+  await page.getByRole('button',{name:'Exportar trajeto para avaliação',exact:true}).click();
+  const stream=await (await arquivo).createReadStream();
+  const partes:Buffer[]=[];
+  for await(const parte of stream!)partes.push(parte);
+  const documento=JSON.parse(Buffer.concat(partes).toString('utf8'));
+  expect(documento.rota.tarifa_centavos).toBeNull();
+  expect(documento.rota.estimativa_tarifa).toEqual(estimativa);
+});

@@ -1,0 +1,11 @@
+{
+  "versao": "sptrans-comum-2026-01-06",
+  "fonte": "https://www.sptrans.com.br/tarifas",
+  "consultada_em": "2026-12-16",
+  "vigencia_inicio": "2026-01-06",
+  "revisar_apos": "2026-12-31",
+  "centavos_onibus": 530,
+  "janela_segundos": 10800,
+  "max_embarques": 4,
+  "dias_gratuitos": ["01-01", "01-25", "12-25"]
+}

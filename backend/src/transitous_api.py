@@ -1,7 +1,7 @@
 """Integração acadêmica com Transitous (MOTIS v6) para traçados verificáveis.
 
 A API pública é best-effort, destinada a projetos não comerciais open-source.
-Não estimamos tarifas, segurança ou geometria quando o provedor não informar.
+Cenários de tarifa municipal usam regras documentadas. Segurança não é pontuada.
 Fonte: https://transitous.org/api/ e https://transitous.org/sources/
 """
 from __future__ import annotations
@@ -16,6 +16,7 @@ from urllib.parse import urlencode
 from fastapi import HTTPException
 
 from .enderecos_api import _json_http
+from .estimativa_tarifa import estimar_tarifas
 
 TRANSITOUS_URL = "https://api.transitous.org/api/v6/plan"
 MODOS_FERROVIARIOS = {"SUBWAY", "SUBURBAN", "REGIONAL_RAIL", "RAIL", "TRAM", "METRO"}
@@ -146,7 +147,7 @@ def _trechos_viagem(viagem: dict) -> list[dict]:
         trechos.append({
             "duracao_segundos": _duracao_segundos(item),
             "metadados_provedor": {
-                **_metadados_provedor(item, ("agencyId", "routeId", "tripId", "directionId", "startTime", "endTime", "scheduledStartTime", "scheduledEndTime")),
+                **_metadados_provedor(item, ("agencyName", "agencyUrl", "agencyId", "routeId", "tripId", "directionId", "startTime", "endTime", "scheduledStartTime", "scheduledEndTime")),
                 "realTime": item.get("realTime") if type(item.get("realTime")) is bool else None,
                 "from": _metadados_provedor(a, ("stopId", "parentId", "tz", "track")),
                 "to": _metadados_provedor(b, ("stopId", "parentId", "tz", "track")),
@@ -369,6 +370,7 @@ def consultar_transitous(origem, destino, modal: str, priorizar_menos_caminhada:
             "quantidade_etapas_sem_geometria": len(v.get("legs", [])) - len(trechos),
             "modal": modal, "tempo_min": round(float(v.get("duration", 0)) / 60),
             "distancia_m": distancia, "tarifa_centavos": tarifa_da_viagem(v),
+            "estimativa_tarifa": estimar_tarifas(v),
             "tarifa_fonte": "Transitous / MOTIS" if tarifa_da_viagem(v) is not None else None,
             "seguranca": {"status": "nao_verificada", "exposicao": None},
             "trajeto": trajeto, "trechos": trechos,
