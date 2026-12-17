@@ -5,6 +5,7 @@ import { Ionicons } from "@expo/vector-icons";
 import * as Location from "expo-location";
 import MapaPreview from "../components/MapaPreview";
 import Pressable from "../components/ControlePressionavel";
+import { nomeModal, nomeLocal, textoCaminhada } from "../utils/textosTrajeto";
 import { prepararExportacao, baixarTrajeto } from "../utils/exportarTrajeto";
 
 const API = (process.env.EXPO_PUBLIC_API_URL || "http://127.0.0.1:8000").replace(/\/$/, "");
@@ -23,7 +24,7 @@ type Modal = "todos"|"ferroviario"|"onibus"|"ape";
 type Acesso = {id:string;nome:string;endereco:string;detalhe:string;fonte:string;aviso:string};
 type Endereco = {acessos_documentados?:Acesso[];numero_compartilhado?:boolean;ref_entradas?:string;entrada_mapa?:boolean;logradouro?:string;cidade?:string;acesso_documentado?:Acesso;nome:string;lat:number;lon:number;fonte:string;numero_solicitado?:string|null;numero_confirmado?:boolean;aviso_numero?:string|null};
 type Trecho = {geometria_sem_deslocamento?:boolean;aviso_geometria?:string|null;modal:string;linha?:string|null;cor_linha?:string|null;paradas?:{nome:string;lat:number;lon:number}[];destino_linha?:string|null;de:string;para:string;tempo_min:number;trajeto:number[][]};
-type Resultado = {alternativas?:Resultado[];aviso_alternativas?:string;tipo:string;fonte:string;tempo_min:number;distancia_m:number|null;tarifa_centavos:number|null;seguranca:{status:string};trajeto:number[][];trechos?:Trecho[];aviso:string;modal?:string;caminhada_m?:number|null;caminhada_longa?:boolean;acessibilidade?:{status:string;aviso:string;solicitou_sem_degraus?:boolean}};
+type Resultado = {priorizou_menos_caminhada?:boolean;alternativas?:Resultado[];aviso_alternativas?:string;tipo:string;fonte:string;tempo_min:number;distancia_m:number|null;tarifa_centavos:number|null;seguranca:{status:string};trajeto:number[][];trechos?:Trecho[];aviso:string;modal?:string;caminhada_m?:number|null;caminhada_longa?:boolean;acessibilidade?:{status:string;aviso:string;solicitou_sem_degraus?:boolean}};
 type Consulta = {resposta:string;origem_resposta:string;fontes:{referencia:string;data_verificacao:string}[];sugestoes:string[];aviso:string|null;rota:Resultado|null};
 type RotaDemo = {ordem:number;tempo_total_min:number;espera_min:number;caminhada_m:number;baldeacoes:number;saida:string;chegada:string;custo:{centavos:number|null;confirmado:boolean};seguranca:{status:string};acessibilidade:string;trechos:{tipo:string;modal:string|null;linha:string|null}[]};
 type RespostaDemo = {modo:string;origem_dados:string;cenario:string;partida_exemplo:string;aviso:string;resultado:{rotas:RotaDemo[];erro?:{mensagem:string}|null}};
@@ -426,11 +427,15 @@ export default function Home(){
          <View style={v.resultsHeader}><Text style={v.resultsTitle}>Trajetos sugeridos</Text><Icone name="options-outline" size={20} color="#667c92"/></View>
          <View style={v.departure}><Icone name="time-outline" size={15} color="#667c92"/><Text style={v.departureText}>Rota calculada</Text><Text style={v.departureCount}>{resultado?(alternativas.length===1?"1 itinerário":alternativas.length+" itinerários"):"Aguardando busca"}</Text></View>
          {!!respostaRotas?.aviso_alternativas&&<Text style={s.hint}>{respostaRotas.aviso_alternativas}</Text>}
+         {alternativas.length>1&&<Text style={s.hint}>{respostaRotas?.modal==="ape"?"A ordem considera o tempo estimado de caminhada.":respostaRotas?.priorizou_menos_caminhada
+           ?"A ordem combina tempo estimado e distância a pé, com maior prioridade para menos caminhada."
+           :"A ordem combina tempo estimado e distância a pé."}</Text>}
          {alternativas.length>1&&<View style={{gap:8,marginVertical:12}}>
            {alternativas.map((rota,i)=><Pressable key={i} accessibilityLabel={"Selecionar rota "+(i+1)} aria-pressed={indiceRota===i}
              onPress={()=>{setIndiceRota(i);setAvisoExportacao("");}} style={{padding:12,borderWidth:2,borderColor:indiceRota===i?"#0069d2":"#bbcbdc",borderRadius:12}}>
              <Text>{"Rota "+(i+1)+" · "+rota.tempo_min+" min · "+textoTarifa(rota)}</Text>
-             <Text>{(rota.trechos||[]).map(t=>t.linha||t.modal).join(" → ")}</Text>
+             <Text>{(rota.trechos||[]).map(t=>t.linha||nomeModal(t.modal)).join(" → ")}</Text>
+             <Text style={s.hint}>{textoCaminhada(rota.caminhada_m)}</Text>
            </Pressable>)}
          </View>}
          {resultado?<View style={v.recommended}>
@@ -447,7 +452,8 @@ export default function Home(){
               const bus=t.modal==="BUS";
               const rail=!walk&&!bus;
               const cor=walk?"#5F6D7E":bus?"#0071e3":t.cor_linha||"#7155c8";
-              const nome=walk?"A pé":bus?"Ônibus":t.modal==="SUBWAY"||t.modal==="METRO"?"Metrô":"Trem";
+              const nome=nomeModal(t.modal);
+              const de=nomeLocal(t.de), para=nomeLocal(t.para);
               return <View key={i} style={{marginTop:12,paddingLeft:12,borderLeftWidth:5,borderLeftColor:cor,paddingVertical:5}}>
                 <View style={{flexDirection:"row",alignItems:"center",gap:7,flexWrap:"wrap"}}>
                   <View style={{backgroundColor:cor,borderRadius:6,paddingVertical:4,paddingHorizontal:7}}>
@@ -459,7 +465,7 @@ export default function Home(){
                   <Text style={{color:"#60768f",fontSize:11}}>{t.tempo_min} min</Text>
                 </View>
                 <Text numberOfLines={mostrarDetalhes?undefined:3} style={{color:"#526a82",fontSize:12,marginTop:6,lineHeight:18}}>
-                  {walk?(caminhoIndefinido?"Confira a ligação entre "+t.de+" e "+t.para:"Caminhe de "+t.de+" até "+t.para):bus?"Pegue o ônibus em "+t.de+" e desça em "+t.para:"Embarque em "+t.de+" e desça em "+t.para}
+                  {walk?(caminhoIndefinido?"Confira a ligação entre "+de+" e "+para:"Caminhe de "+de+" até "+para):bus?"Pegue o ônibus em "+de+" e desça em "+para:"Embarque em "+de+" e desça em "+para}
                 </Text>
                 {(t.aviso_geometria||caminhoIndefinido)&&<Text style={s.hint}>{t.aviso_geometria||"O provedor não definiu um caminho entre pontos distintos. Confira o local; isto não confirma passagem sem degraus."}</Text>}
                 {!!t.destino_linha&&<Text numberOfLines={2} style={{color:"#60768f",fontSize:11,marginTop:4}}>Sentido {t.destino_linha}</Text>}

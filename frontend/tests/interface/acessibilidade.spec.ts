@@ -355,3 +355,27 @@ test('acessos do hospital continuam disponíveis com erro 503 e número agrupado
   await page.getByRole('button',{name:'Usar ponto aproximado de Avenida Albert Einstein, 627/701'}).click();
   await expect(page.getByText(/Número solicitado: 701. Ponto aproximado/)).toBeVisible();
 });
+
+test('compara caminhada e traduz termos preservando a exportação',async({page})=>{
+  await preparar(page);
+  const primeira={...rota,modal:"todos",priorizou_menos_caminhada:true,caminhada_m:740,trechos:[
+    {...rota.trechos[0],de:'START',para:'END'}
+  ]};
+  const segunda={...rota,caminhada_m:null};
+  await page.route('**/rotas/reais',r=>r.fulfill({json:{
+    ...primeira,alternativas:[primeira,segunda]
+  }}));
+  await buscar(page).click();
+  await expect(page.getByText('A pé no trajeto: 740 m',{exact:true})).toBeVisible();
+  await expect(page.getByText('Distância a pé não informada',{exact:true})).toBeVisible();
+  await expect(page.getByText(/com maior prioridade para menos caminhada/)).toBeVisible();
+  await expect(page.getByText('Caminhe de seu ponto de partida até seu destino',{exact:true})).toBeVisible();
+  const arquivo=page.waitForEvent('download');
+  await page.getByRole('button',{name:'Exportar trajeto para avaliação',exact:true}).click();
+  const stream=await (await arquivo).createReadStream();
+  const partes:Buffer[]=[];
+  for await(const parte of stream!)partes.push(parte);
+  const documento=JSON.parse(Buffer.concat(partes).toString('utf8'));
+  expect(documento.rota.trechos[0].de).toBe('START');
+  expect(documento.rota.trechos[0].modal).toBe('WALK');
+});

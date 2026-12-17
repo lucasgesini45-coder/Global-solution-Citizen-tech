@@ -523,3 +523,11 @@ A IA auxiliou na integração entre Photon e Overpass, na seleção de portões 
 ## Falhas de consulta de portões
 
 A IA auxiliou no diagnóstico e na implementação do catálogo por referência, no tratamento de números agrupados e nos testes. A consulta real ao Photon para Hospital Albert Einstein Morumbi retornou W75490092. O endereço da maternidade retornou 627/701, testado como ponto aproximado. O Overpass principal retornou HTTP 503 no ambiente de desenvolvimento. O teste de interface simulou a indisponibilidade e a seleção do endereço agrupado. A equipe ainda deve conferir no local a posição das entradas e as condições de acessibilidade.
+
+## Comparação dos trajetos na interface
+
+A interface apresenta modais em português e traduz os marcadores START e END apenas na exibição. Os arquivos exportados preservam os valores originais. As alternativas mostram a distância a pé, incluindo a indicação de valor ausente. A explicação da ordem reflete a combinação já usada de duração e caminhada, com prioridade maior quando solicitada. Não houve mudança nos pesos do ranking.
+
+A inspeção do cálculo de tarifas identificou regras fictícias em backend/tests/fixtures/tarifas_demo.json. Essas regras não servem como tarifa real. A integração seguinte requer uma base tarifária oficial vigente, identificação de operador por embarque e escolha do meio de pagamento e perfil tarifário. Tarifas ausentes do provedor permanecem indisponíveis. A avaliação criminal e a confirmação de acessibilidade continuam pendentes para os trajetos reais.
+
+Validação desta alteração inclui TypeScript e testes de interface com respostas simuladas. O teste verifica tradução, distância ausente e preservação dos marcadores originais na exportação.
