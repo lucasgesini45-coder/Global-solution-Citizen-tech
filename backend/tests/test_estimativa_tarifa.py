@@ -83,3 +83,20 @@ def test_estimativa_chega_a_todas_alternativas(monkeypatch):
     assert r["tarifa_centavos"] is None
     assert [c["centavos"] for c in r["estimativa_tarifa"]["cenarios"]]==[530,1060]
     assert r["alternativas"][0]["estimativa_tarifa"]==r["estimativa_tarifa"]
+
+
+@pytest.mark.parametrize("intervalo,comum", [(20,530),(180,530),(181,1060)])
+def test_integracao_atravessa_meia_noite_sem_mudar_regra(intervalo,comum):
+    v=viagem(inicio="2026-12-16T23:50:00-03:00",intervalo=intervalo)
+    assert valores(v)==[comum,1060]
+
+
+def test_meia_noite_convertida_de_utc():
+    assert valores(viagem(inicio="2026-12-17T02:50:00Z"))==[530,1060]
+
+
+@pytest.mark.parametrize("inicio",["2026-12-19T23:50:00-03:00","2026-12-20T23:50:00-03:00"])
+def test_transicao_gratuidade_mantem_motivo_explicito(inicio):
+    r=estimar_tarifas(viagem(inicio=inicio),hoje=HOJE)
+    assert r["status"]=="indisponivel"
+    assert "dia gratuito" in r["aviso"]

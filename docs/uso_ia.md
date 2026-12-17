@@ -539,3 +539,8 @@ A IA auxiliou na consulta das fontes SPTrans e na implementação de estimativas
 ## Número no endereço selecionado
 
 A edição do número agora atualiza o texto principal e inicia nova consulta. Se a rua e a cidade coincidem e há um único resultado com número confirmado, a seleção é refeita. Número compartilhado só permite reconfirmação automática quando conserva as mesmas coordenadas já selecionadas. Resultados ambíguos ou de outro logradouro exigem nova escolha. A interface mostra o endereço completo abaixo do campo e mantém nome_fonte e avisos de aproximação. Editar origem ou destino invalida respostas de rota ainda em andamento. A IA auxiliou na implementação e em testes com resultados simulados para 627/701 e 701. A localização exata da porta continua pendente de conferência.
+
+
+## Correção da tarifa na virada do dia
+
+A estimativa municipal deixava de aparecer quando os embarques cruzavam meia-noite, mesmo entre dias com a mesma cobrança. O cálculo agora conserva a janela de três horas em datas consecutivas com a mesma condição tarifária. A passagem entre dia gratuito e dia pago permanece pendente de conferência. A interface apresenta o motivo específico de indisponibilidade. Foram adicionados testes para horários locais, UTC, limite da janela e transições de gratuidade. Referência da regra: https://bilheteunico.sptrans.com.br/comum/. A IA auxiliou na implementação; os valores continuam estimativas, sem cobrir todos os operadores e perfis de pagamento.

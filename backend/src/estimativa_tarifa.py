@@ -50,15 +50,18 @@ def estimar_tarifas(viagem, *, hoje=None):
         pagos.append((inicio, fim, leg.get("routeId"), leg.get("tripId")))
     if not pagos:
         return saida
-    if len({p[0].date() for p in pagos}) != 1:
-        saida["aviso"] = "Viagem atravessa dias de cobrança. Estimativa ainda não disponível."
+    gratuidades = {
+        p[0].date().weekday() == 6 or p[0].strftime("%m-%d") in regras["dias_gratuitos"]
+        for p in pagos
+    }
+    if len(gratuidades) != 1:
+        saida["aviso"] = "A viagem cruza o início ou o fim de um dia gratuito. A integração precisa de conferência."
         return saida
     ids = [p[3] for p in pagos if isinstance(p[3], str) and p[3].strip()]
     if len(ids) != len(set(ids)):
         saida["aviso"] = "Uma viagem aparece repetida. Não foi possível confirmar o número de embarques."
         return saida
-    dia = pagos[0][0].date()
-    gratis = dia.weekday() == 6 or dia.strftime("%m-%d") in regras["dias_gratuitos"]
+    gratis = gratuidades.pop()
     dinheiro = 0 if gratis else len(pagos) * regras["centavos_onibus"]
     cenarios = [{"pagamento": "Dinheiro", "centavos": dinheiro}]
     total, inicio_janela, linhas, viagens = 0, None, set(), set()

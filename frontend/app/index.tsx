@@ -517,7 +517,7 @@ export default function Home(){
               <Text style={s.hint}>{resultado.estimativa_tarifa.aviso}</Text>
               <Text style={s.hint}>Fonte SPTrans · conferida em {resultado.estimativa_tarifa.consultada_em}</Text>
             </View>}
-            {resultado.tarifa_centavos==null&&resultado.estimativa_tarifa?.status!=="estimativa"&&<Text style={s.hint}>O provedor não informou uma tarifa completa para esta viagem. Custo desconhecido não significa gratuidade.</Text>}
+            {resultado.tarifa_centavos==null&&resultado.estimativa_tarifa?.status!=="estimativa"&&<Text style={s.hint}>{resultado.estimativa_tarifa?.aviso||"O provedor não informou uma tarifa completa para esta viagem."} Custo desconhecido não significa gratuidade.</Text>}
             {Platform.OS==="web"&&<View style={{marginTop:14,gap:8}}>
               <Text style={s.hint}>O arquivo contém o percurso e suas coordenadas. Compartilhe somente com quem fará a avaliação.</Text>
               <Pressable accessibilityLabel="Exportar trajeto para avaliação" onPress={exportarTrajeto}
