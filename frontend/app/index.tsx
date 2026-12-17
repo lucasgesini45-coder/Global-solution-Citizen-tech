@@ -5,6 +5,7 @@ import { Ionicons } from "@expo/vector-icons";
 import * as Location from "expo-location";
 import MapaPreview from "../components/MapaPreview";
 import Pressable from "../components/ControlePressionavel";
+import { compararRotas } from "../utils/compararRotas";
 import { comNumero, textoNormalizado } from "../utils/enderecoNumero";
 import { nomeModal, nomeLocal, textoCaminhada } from "../utils/textosTrajeto";
 import { prepararExportacao, baixarTrajeto } from "../utils/exportarTrajeto";
@@ -223,6 +224,7 @@ export default function Home(){
  const [indiceRota,setIndiceRota]=useState(0);
  const alternativas=respostaRotas?.alternativas?.length?respostaRotas.alternativas:[...(respostaRotas?[respostaRotas]:[])];
  const resultado=alternativas[indiceRota]||null;
+ const comparacao=compararRotas(alternativas);
  const [recebidoEm,setRecebidoEm]=useState<string|null>(null);
  const [avisoExportacao,setAvisoExportacao]=useState("");
  function setResultado(valor:Resultado|null){guardarRotas(valor);setIndiceRota(0);setRecebidoEm(valor?new Date().toISOString():null);setAvisoExportacao("");}
@@ -453,9 +455,14 @@ export default function Home(){
          {alternativas.length>1&&<Text style={s.hint}>{respostaRotas?.modal==="ape"?"A ordem considera o tempo estimado de caminhada.":respostaRotas?.priorizou_menos_caminhada
            ?"A ordem combina tempo estimado e distância a pé, com maior prioridade para menos caminhada."
            :"A ordem combina tempo estimado e distância a pé."}</Text>}
+         {alternativas.length>1&&<View style={{gap:6}}>
+           <Text style={s.hint}>Destaques entre as opções exibidas. Uma rota pode reunir vantagens. Menos caminhada não confirma acessibilidade.</Text>
+           {comparacao.avisos.map(aviso=><Text key={aviso} style={s.hint}>{aviso}</Text>)}
+         </View>}
          {alternativas.length>1&&<View style={{gap:8,marginVertical:12}}>
            {alternativas.map((rota,i)=><Pressable key={i} accessibilityLabel={"Selecionar rota "+(i+1)} aria-pressed={indiceRota===i}
              onPress={()=>{setIndiceRota(i);setAvisoExportacao("");}} style={{padding:12,borderWidth:2,borderColor:indiceRota===i?"#0069d2":"#bbcbdc",borderRadius:12}}>
+             {comparacao.destaques[i]?.map(destaque=><Text key={destaque} style={{color:"#124e73",fontWeight:"700"}}>{destaque}</Text>)}
              <Text>{"Rota "+(i+1)+" · "+rota.tempo_min+" min · "+textoTarifa(rota)}</Text>
              <Text>{(rota.trechos||[]).map(t=>t.linha||nomeModal(t.modal)).join(" → ")}</Text>
              <Text style={s.hint}>{textoCaminhada(rota.caminhada_m)}</Text>

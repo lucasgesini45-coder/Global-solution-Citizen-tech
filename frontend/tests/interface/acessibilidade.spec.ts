@@ -437,3 +437,17 @@ test('número de outra rua não reconfirma coordenadas antigas',async({page})=>{
   await expect(page.getByText('Selecione um endereço sugerido nos dois campos para calcular a rota.',{exact:true})).toBeVisible();
   expect(chamadas).toBe(0);
 });
+
+test('destaca vantagens por rota e preserva seleção',async({page})=>{
+ await preparar(page);
+ const alternativas=[{...rota,tempo_min:20,caminhada_m:800},{...rota,tempo_min:30,caminhada_m:300}].map((r,i)=>({...r,tarifa_centavos:null,estimativa_tarifa:{status:'estimativa',cenarios:[{pagamento:'Dinheiro',centavos:i?530:1060}],aviso:'Estimativa.',fonte:'SPTrans',consultada_em:'2026-12-17'}}));
+ await page.route('**/rotas/reais',r=>r.fulfill({json:{...alternativas[0],alternativas}}));
+ await buscar(page).click();
+ const primeira=page.getByRole('button',{name:'Selecionar rota 1',exact:true});
+ const segunda=page.getByRole('button',{name:'Selecionar rota 2',exact:true});
+ await expect(primeira).toContainText('Mais rápida · tempo estimado');
+ await expect(segunda).toContainText('Menos caminhada');
+ await expect(segunda).toContainText('Menor custo estimado · Dinheiro');
+ await segunda.click();
+ await expect(segunda).toHaveAttribute('aria-pressed','true');
+});

@@ -544,3 +544,8 @@ A edição do número agora atualiza o texto principal e inicia nova consulta. S
 ## Correção da tarifa na virada do dia
 
 A estimativa municipal deixava de aparecer quando os embarques cruzavam meia-noite, mesmo entre dias com a mesma cobrança. O cálculo agora conserva a janela de três horas em datas consecutivas com a mesma condição tarifária. A passagem entre dia gratuito e dia pago permanece pendente de conferência. A interface apresenta o motivo específico de indisponibilidade. Foram adicionados testes para horários locais, UTC, limite da janela e transições de gratuidade. Referência da regra: https://bilheteunico.sptrans.com.br/comum/. A IA auxiliou na implementação; os valores continuam estimativas, sem cobrir todos os operadores e perfis de pagamento.
+
+
+## Comparação das alternativas exibidas
+
+A interface destaca menor tempo estimado, menor distância a pé e menor custo estimado por cenário de pagamento, apenas entre as alternativas exibidas. Empates recebem destaque em todas as opções correspondentes. Valores ausentes, negativos ou não finitos não são tratados como zero. Custo incompleto em um cenário impede declarar seu vencedor; não se misturam Bilhete Único e dinheiro. Uma única alternativa não recebe rótulo comparativo. Menos caminhada não confirma acessibilidade nem segurança criminal. A IA auxiliou no código e em testes de regras e de seleção pela interface.
