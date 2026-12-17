@@ -535,3 +535,7 @@ Validação desta alteração inclui TypeScript e testes de interface com respos
 ## Cenários de tarifa municipal
 
 A IA auxiliou na consulta das fontes SPTrans e na implementação de estimativas para dinheiro e Bilhete Único comum, separadas da tarifa informada pelo roteador. A identificação de ônibus municipais usa nome e domínio do operador. Uma consulta real do Transitous retornou SPTRANS e domínio www.sptrans.com.br nas linhas 775F-31 e 6291-10. A regra foi conferida em https://www.sptrans.com.br/tarifas. O prazo operacional de revisão foi definido para 31/12/2026, sem afirmar que seja o término oficial da tarifa. Metrô, trens, outros perfis e atualização automática estão pendentes. Ver docs/estimativas_tarifas.md para condições e cobertura dos testes.
+
+## Número no endereço selecionado
+
+A edição do número agora atualiza o texto principal e inicia nova consulta. Se a rua e a cidade coincidem e há um único resultado com número confirmado, a seleção é refeita. Número compartilhado só permite reconfirmação automática quando conserva as mesmas coordenadas já selecionadas. Resultados ambíguos ou de outro logradouro exigem nova escolha. A interface mostra o endereço completo abaixo do campo e mantém nome_fonte e avisos de aproximação. Editar origem ou destino invalida respostas de rota ainda em andamento. A IA auxiliou na implementação e em testes com resultados simulados para 627/701 e 701. A localização exata da porta continua pendente de conferência.

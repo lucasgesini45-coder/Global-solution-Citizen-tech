@@ -399,3 +399,41 @@ test('mostra cenários de pagamento sem tratar a estimativa como tarifa confirma
   expect(documento.rota.tarifa_centavos).toBeNull();
   expect(documento.rota.estimativa_tarifa).toEqual(estimativa);
 });
+
+test('número editado aparece na origem e reconfirma o ponto agrupado antes de calcular',async({page})=>{
+  await preparar(page);
+  await page.route('**/enderecos/sugestoes?**',r=>{
+    const numero=new URL(r.request().url()).searchParams.get('numero')||'';
+    return r.fulfill({json:{resultados:[{nome:'Avenida Albert Einstein, 627/701, Morumbi, São Paulo',
+      numero:'627/701',logradouro:'Avenida Albert Einstein',cidade:'São Paulo',lat:-23.6,lon:-46.715,
+      numero_solicitado:numero||null,numero_confirmado:false,numero_compartilhado:numero==='701',
+      aviso_numero:numero?'Ponto aproximado. Confira a entrada.':null}]}});
+  });
+  const origem=page.getByRole('textbox',{name:'ORIGEM',exact:true});
+  await origem.fill('Einstein');
+  await page.getByRole('button',{name:'Selecionar Avenida Albert Einstein, 627/701, Morumbi, São Paulo',exact:true}).click();
+  await page.getByRole('textbox',{name:'Número do imóvel de ORIGEM',exact:true}).fill('701');
+  await expect(origem).toHaveValue('Avenida Albert Einstein, 701, Morumbi, São Paulo');
+  await expect(page.getByLabel('Endereço completo de ORIGEM',{exact:true})).toHaveText('Avenida Albert Einstein, 701, Morumbi, São Paulo');
+  await expect(page.getByRole('alert')).toContainText('Número solicitado: 701');
+  await page.route('**/rotas/reais',r=>r.fulfill({json:rota}));
+  const pedido=page.waitForRequest(r=>r.url().endsWith('/rotas/reais')&&r.method()==='POST');
+  await buscar(page).click();
+  expect((await pedido).postDataJSON().origem).toEqual({lat:-23.6,lon:-46.715});
+});
+
+test('número de outra rua não reconfirma coordenadas antigas',async({page})=>{
+  await preparar(page);
+  await page.route('**/enderecos/sugestoes?**',r=>r.fulfill({json:{resultados:[{
+    nome:'Rua Vizinha, 701',logradouro:'Rua Vizinha',cidade:'São Paulo',lat:-23.6,lon:-46.71,
+    numero_solicitado:'701',numero_confirmado:true
+  }]}}));
+  await page.getByRole('textbox',{name:'Número do imóvel de ORIGEM',exact:true}).fill('701');
+  await page.getByRole('button',{name:'Selecionar Rua Vizinha, 701',exact:true}).waitFor();
+  await expect(page.getByLabel('Endereço completo de ORIGEM',{exact:true})).toHaveCount(0);
+  let chamadas=0;
+  await page.route('**/rotas/reais',r=>{chamadas++;return r.fulfill({json:rota});});
+  await buscar(page).click();
+  await expect(page.getByText('Selecione um endereço sugerido nos dois campos para calcular a rota.',{exact:true})).toBeVisible();
+  expect(chamadas).toBe(0);
+});

@@ -5,6 +5,7 @@ import { Ionicons } from "@expo/vector-icons";
 import * as Location from "expo-location";
 import MapaPreview from "../components/MapaPreview";
 import Pressable from "../components/ControlePressionavel";
+import { comNumero, textoNormalizado } from "../utils/enderecoNumero";
 import { nomeModal, nomeLocal, textoCaminhada } from "../utils/textosTrajeto";
 import { prepararExportacao, baixarTrajeto } from "../utils/exportarTrajeto";
 
@@ -22,7 +23,7 @@ function Text(props: React.ComponentProps<typeof RNText>) {
 type Icon = React.ComponentProps<typeof Ionicons>["name"];
 type Modal = "todos"|"ferroviario"|"onibus"|"ape";
 type Acesso = {id:string;nome:string;endereco:string;detalhe:string;fonte:string;aviso:string};
-type Endereco = {acessos_documentados?:Acesso[];numero_compartilhado?:boolean;ref_entradas?:string;entrada_mapa?:boolean;logradouro?:string;cidade?:string;acesso_documentado?:Acesso;nome:string;lat:number;lon:number;fonte:string;numero_solicitado?:string|null;numero_confirmado?:boolean;aviso_numero?:string|null};
+type Endereco = {numero?:string|null;nome_fonte?:string;acessos_documentados?:Acesso[];numero_compartilhado?:boolean;ref_entradas?:string;entrada_mapa?:boolean;logradouro?:string;cidade?:string;acesso_documentado?:Acesso;nome:string;lat:number;lon:number;fonte:string;numero_solicitado?:string|null;numero_confirmado?:boolean;aviso_numero?:string|null};
 type Trecho = {geometria_sem_deslocamento?:boolean;aviso_geometria?:string|null;modal:string;linha?:string|null;cor_linha?:string|null;paradas?:{nome:string;lat:number;lon:number}[];destino_linha?:string|null;de:string;para:string;tempo_min:number;trajeto:number[][]};
 type Resultado = {estimativa_tarifa?:{status:string;cenarios:{pagamento:string;centavos:number}[];aviso:string;fonte:string;consultada_em:string};priorizou_menos_caminhada?:boolean;alternativas?:Resultado[];aviso_alternativas?:string;tipo:string;fonte:string;tempo_min:number;distancia_m:number|null;tarifa_centavos:number|null;seguranca:{status:string};trajeto:number[][];trechos?:Trecho[];aviso:string;modal?:string;caminhada_m?:number|null;caminhada_longa?:boolean;acessibilidade?:{status:string;aviso:string;solicitou_sem_degraus?:boolean}};
 type Consulta = {resposta:string;origem_resposta:string;fontes:{referencia:string;data_verificacao:string}[];sugestoes:string[];aviso:string|null;rota:Resultado|null};
@@ -112,7 +113,8 @@ function CampoEndereco({titulo,valor,mudar,selecionar,escolhido,placeholder}:{
  const [acessos,setAcessos]=useState<Acesso[]>([]);
  const [acessoEscolhido,setAcessoEscolhido]=useState<Acesso|null>(null);
  const [numero,setNumero]=useState("");
- useEffect(()=>{if(escolhido)setNumero(escolhido.numero_solicitado||"");},[escolhido]);
+ const [revalidar,setRevalidar]=useState<Endereco|null>(null);
+ useEffect(()=>{if(escolhido)setNumero(escolhido.numero_solicitado||escolhido.numero||"");},[escolhido]);
  const [buscando,setBuscando]=useState(false);
  const [mensagem,setMensagem]=useState("");
  useEffect(()=>{
@@ -137,6 +139,19 @@ function CampoEndereco({titulo,valor,mudar,selecionar,escolhido,placeholder}:{
        const opcoes=acessoEscolhido?pontos.filter(p=>(p.numero_confirmado===true||p.numero_compartilhado===true)&&
          normalizar(p.logradouro||"")===normalizar(acessoEscolhido.endereco.split(",")[0])&&
          normalizar(p.cidade||"")===normalizar(acessoEscolhido.endereco.split(",").slice(-1)[0])):pontos;
+       if(revalidar&&numero.trim()){
+         const mesmaRua=opcoes.filter(p=>
+           textoNormalizado(p.logradouro||"")===textoNormalizado(revalidar.logradouro||"")&&
+           !!p.logradouro&&!!p.cidade&&textoNormalizado(p.cidade)===textoNormalizado(revalidar.cidade||"")&&
+           (p.numero_confirmado===true||(p.numero_compartilhado===true&&p.lat===revalidar.lat&&p.lon===revalidar.lon)));
+         if(mesmaRua.length===1){
+           const p=mesmaRua[0];
+           selecionar({...p,nome_fonte:p.nome,nome:comNumero(p.nome,numero)});
+           setRevalidar(null);setLista([]);setMensagem("");
+           return;
+         }
+         setMensagem("Escolha abaixo o endereço com o número informado para confirmar o novo ponto.");
+       }
        setLista(opcoes);
        if(!opcoes.length&&acessoEscolhido)setMensagem("O mapa não confirmou a rua, o número e a cidade deste acesso. Confira o endereço ou marque o ponto no mapa.");
        else if(!opcoes.length&&!data.acessos?.length)setMensagem("Nenhum endereço encontrado. Experimente informar rua e bairro ou cidade.");
@@ -144,20 +159,28 @@ function CampoEndereco({titulo,valor,mudar,selecionar,escolhido,placeholder}:{
      finally{if(!controller.signal.aborted)setBuscando(false);}
    },850);
    return ()=>{clearTimeout(timer);controller.abort();};
- },[valor,escolhido,numero,acessoEscolhido]);
+ },[valor,escolhido,numero,acessoEscolhido,revalidar]);
  return <View style={s.autocomplete}>
    <Text style={s.inputLabel}>{titulo} {escolhido && <Icone name="checkmark-circle" color="#3d9a81" size={14}/>}</Text>
    <View style={s.inputWrap}>
      <Icone name="location-outline" size={20} color="#0069d2"/>
-     <TextInput accessibilityLabel={titulo} value={valor} onChangeText={texto=>{setAcessoEscolhido(null);mudar(texto);}}
+     <TextInput accessibilityLabel={titulo} value={valor} onChangeText={texto=>{setRevalidar(null);setNumero("");setAcessoEscolhido(null);mudar(texto);}}
        placeholder={placeholder} placeholderTextColor="#99a4c0" style={s.textInput}/>
      {buscando && <ActivityIndicator size="small" color="#635fbe"/>}
    </View>
    <View style={[s.inputWrap,{marginTop:6}]}>
      <TextInput accessibilityLabel={"Número do imóvel de "+titulo} value={numero}
-       onChangeText={texto=>{setAcessoEscolhido(null);setNumero(texto);mudar(valor);setLista([]);}}
+       onChangeText={texto=>{
+         setAcessoEscolhido(null);
+         setRevalidar(escolhido||revalidar);
+         setNumero(texto);
+         mudar(comNumero(valor,texto));
+         setLista([]);
+         setMensagem("Conferindo o número informado. Aguarde as sugestões.");
+       }}
        placeholder="Número do imóvel (opcional)" placeholderTextColor="#667c92" style={s.textInput}/>
    </View>
+   {escolhido&&<Text style={s.hint} accessibilityLabel={"Endereço completo de "+titulo}>{escolhido.nome}</Text>}
    {escolhido?.entrada_mapa&&<Text style={s.hint}>Entrada escolhida no OpenStreetMap. Abertura e passagem sem escadas não verificadas.</Text>}
    {escolhido?.aviso_numero && <Text accessibilityRole="alert" style={s.hint}>{"Número solicitado: "+escolhido.numero_solicitado+". "+escolhido.aviso_numero}</Text>}
    {(escolhido?.acesso_documentado||(!escolhido&&acessoEscolhido))&&<Text style={s.hint}>{(escolhido?.acesso_documentado||acessoEscolhido)?.nome}. {(escolhido?.acesso_documentado||acessoEscolhido)?.aviso}</Text>}
@@ -168,21 +191,21 @@ function CampoEndereco({titulo,valor,mudar,selecionar,escolhido,placeholder}:{
        <Text style={s.hint}>{acesso.endereco}. {acesso.detalhe}</Text>
        <Text style={s.hint}>{acesso.aviso}</Text>
        <Pressable accessibilityRole="button" accessibilityLabel={"Buscar endereço do acesso "+acesso.nome} onPress={()=>{
-         setAcessoEscolhido(acesso);setNumero("");setLista([]);setAcessos([]);mudar(acesso.endereco);
+         setRevalidar(null);setAcessoEscolhido(acesso);setNumero("");setLista([]);setAcessos([]);mudar(acesso.endereco);
        }} style={{padding:10,borderWidth:1,borderColor:"#1767ad",borderRadius:8}}>
          <Text style={{color:"#145a94"}}>Buscar endereço deste acesso</Text>
        </Pressable>
      </View>)}
    </View>}
    {!!lista.length && <View style={s.drop} accessibilityLabel={"Sugestões de "+titulo}>
-     {lista.map((end,i)=><View key={end.ref_entradas||i}><Pressable style={s.dropItem} onPress={()=>{selecionar({...end,...(acessoEscolhido?{acesso_documentado:acessoEscolhido}:{})});setLista([]);setAcessos([]);setMensagem("");}} accessibilityRole="button" accessibilityLabel={(end.numero_compartilhado?"Usar ponto aproximado de ":"Selecionar ")+end.nome}>
+     {lista.map((end,i)=><View key={end.ref_entradas||i}><Pressable style={s.dropItem} onPress={()=>{setRevalidar(null);selecionar({...end,nome_fonte:end.nome,nome:end.numero_solicitado?comNumero(end.nome,end.numero_solicitado):end.nome,...(acessoEscolhido?{acesso_documentado:acessoEscolhido}:{})});setLista([]);setAcessos([]);setMensagem("");}} accessibilityRole="button" accessibilityLabel={(end.numero_compartilhado?"Usar ponto aproximado de ":"Selecionar ")+end.nome}>
        <Icone name="location-outline" color="#5b67b2" size={17}/>
        <View style={{flex:1}}><Text style={s.dropText}>{end.nome}</Text>{end.aviso_numero&&<Text style={s.hint}>{end.aviso_numero}</Text>}</View>
      </Pressable>
      {end.ref_entradas&&!acessoEscolhido&&!end.aviso_numero&&<EntradasMapa local={end} buscarAcesso={a=>{
-       setAcessoEscolhido(a);setNumero("");setLista([]);setAcessos([]);mudar(a.endereco);
+       setRevalidar(null);setAcessoEscolhido(a);setNumero("");setLista([]);setAcessos([]);mudar(a.endereco);
      }} selecionar={p=>{
-       selecionar(p);setLista([]);setAcessos([]);setMensagem("");
+       setRevalidar(null);selecionar(p);setLista([]);setAcessos([]);setMensagem("");
      }}/>}
      </View>)}
    </View>}
@@ -248,7 +271,7 @@ export default function Home(){
  const bbox=[lon-.06,lat-.06,lon+.06,lat+.06].join("%2C");
  const preview="https://www.openstreetmap.org/export/embed.html?bbox="+bbox+"&layer=mapnik";
 
- const atualizarOrigem=(t:string)=>{setOrigem(t);setOrigemGeo(null);setResultado(null);setErro("");};
+ const atualizarOrigem=(t:string)=>{versaoPreferencias.current+=1;setOrigem(t);setOrigemGeo(null);setResultado(null);setErro("");};
  const marcarNoMapa=(lat:number,lon:number)=>{
    const tipo=selecionarNoMapa;
    if(!tipo||!Number.isFinite(lat)||!Number.isFinite(lon))return;
@@ -256,7 +279,7 @@ export default function Home(){
    if(tipo==="origem"){setOrigem(ponto.nome);setOrigemGeo(ponto);}else{setDestino(ponto.nome);setDestinoGeo(ponto);}
    setSelecionarNoMapa(null);setResultado(null);setErro("");
  };
- const atualizarDestino=(t:string)=>{setDestino(t);setDestinoGeo(null);setResultado(null);setErro("");};
+ const atualizarDestino=(t:string)=>{versaoPreferencias.current+=1;setDestino(t);setDestinoGeo(null);setResultado(null);setErro("");};
  async function obterPosicao(){
    setLocalizando(true);setErro("");
    try{
