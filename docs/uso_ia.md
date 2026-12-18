@@ -549,3 +549,8 @@ A estimativa municipal deixava de aparecer quando os embarques cruzavam meia-noi
 ## Comparação das alternativas exibidas
 
 A interface destaca menor tempo estimado, menor distância a pé e menor custo estimado por cenário de pagamento, apenas entre as alternativas exibidas. Empates recebem destaque em todas as opções correspondentes. Valores ausentes, negativos ou não finitos não são tratados como zero. Custo incompleto em um cenário impede declarar seu vencedor; não se misturam Bilhete Único e dinheiro. Uma única alternativa não recebe rótulo comparativo. Menos caminhada não confirma acessibilidade nem segurança criminal. A IA auxiliou no código e em testes de regras e de seleção pela interface.
+
+
+## Resumo legível das alternativas
+
+Cartões de rota exibem título e seleção textual, tempo estimado, caminhada, trocas previstas e custos por pagamento em linhas separadas, com fonte de 18 px para os indicadores. O nome do botão permanece estável e recebe descrição associada no navegador e dica acessível nativa. Trocas são estimadas pelas etapas de transporte; etapas consecutivas com o mesmo tripId não contam como novo embarque. Dados ausentes ou modalidade desconhecida exigem conferência. A IA auxiliou na implementação e nos testes de teclado, descrição acessível e contagem. Testes automatizados não substituem validação manual com VoiceOver nem comprovam acessibilidade universal.

@@ -5,6 +5,7 @@ import { Ionicons } from "@expo/vector-icons";
 import * as Location from "expo-location";
 import MapaPreview from "../components/MapaPreview";
 import Pressable from "../components/ControlePressionavel";
+import { textoTrocas } from "../utils/trocasTrajeto";
 import { compararRotas } from "../utils/compararRotas";
 import { comNumero, textoNormalizado } from "../utils/enderecoNumero";
 import { nomeModal, nomeLocal, textoCaminhada } from "../utils/textosTrajeto";
@@ -25,7 +26,7 @@ type Icon = React.ComponentProps<typeof Ionicons>["name"];
 type Modal = "todos"|"ferroviario"|"onibus"|"ape";
 type Acesso = {id:string;nome:string;endereco:string;detalhe:string;fonte:string;aviso:string};
 type Endereco = {numero?:string|null;nome_fonte?:string;acessos_documentados?:Acesso[];numero_compartilhado?:boolean;ref_entradas?:string;entrada_mapa?:boolean;logradouro?:string;cidade?:string;acesso_documentado?:Acesso;nome:string;lat:number;lon:number;fonte:string;numero_solicitado?:string|null;numero_confirmado?:boolean;aviso_numero?:string|null};
-type Trecho = {geometria_sem_deslocamento?:boolean;aviso_geometria?:string|null;modal:string;linha?:string|null;cor_linha?:string|null;paradas?:{nome:string;lat:number;lon:number}[];destino_linha?:string|null;de:string;para:string;tempo_min:number;trajeto:number[][]};
+type Trecho = {metadados_provedor?:{tripId?:string};geometria_sem_deslocamento?:boolean;aviso_geometria?:string|null;modal:string;linha?:string|null;cor_linha?:string|null;paradas?:{nome:string;lat:number;lon:number}[];destino_linha?:string|null;de:string;para:string;tempo_min:number;trajeto:number[][]};
 type Resultado = {estimativa_tarifa?:{status:string;cenarios:{pagamento:string;centavos:number}[];aviso:string;fonte:string;consultada_em:string};priorizou_menos_caminhada?:boolean;alternativas?:Resultado[];aviso_alternativas?:string;tipo:string;fonte:string;tempo_min:number;distancia_m:number|null;tarifa_centavos:number|null;seguranca:{status:string};trajeto:number[][];trechos?:Trecho[];aviso:string;modal?:string;caminhada_m?:number|null;caminhada_longa?:boolean;acessibilidade?:{status:string;aviso:string;solicitou_sem_degraus?:boolean}};
 type Consulta = {resposta:string;origem_resposta:string;fontes:{referencia:string;data_verificacao:string}[];sugestoes:string[];aviso:string|null;rota:Resultado|null};
 type RotaDemo = {ordem:number;tempo_total_min:number;espera_min:number;caminhada_m:number;baldeacoes:number;saida:string;chegada:string;custo:{centavos:number|null;confirmado:boolean};seguranca:{status:string};acessibilidade:string;trechos:{tipo:string;modal:string|null;linha:string|null}[]};
@@ -461,13 +462,19 @@ export default function Home(){
          </View>}
          {alternativas.length>1&&<View style={{gap:8,marginVertical:12}}>
            {alternativas.map((rota,i)=><Pressable key={i} accessibilityLabel={"Selecionar rota "+(i+1)} aria-pressed={indiceRota===i}
+             aria-describedby={"resumo-rota-"+i} accessibilityHint={["Tempo estimado: "+rota.tempo_min+" minutos",textoCaminhada(rota.caminhada_m),textoTrocas(rota.trechos),textoTarifa(rota),...(rota.tarifa_centavos==null&&rota.estimativa_tarifa?.status==="estimativa"?rota.estimativa_tarifa.cenarios.map(c=>c.pagamento+": R$ "+(c.centavos/100).toFixed(2).replace(".",",")+" estimados"):[])].join(". ")}
              onPress={()=>{setIndiceRota(i);setAvisoExportacao("");}} style={{padding:12,borderWidth:2,borderColor:indiceRota===i?"#0069d2":"#bbcbdc",borderRadius:12}}>
              {comparacao.destaques[i]?.map(destaque=><Text key={destaque} style={{color:"#124e73",fontWeight:"700"}}>{destaque}</Text>)}
-             <Text>{"Rota "+(i+1)+" · "+rota.tempo_min+" min · "+textoTarifa(rota)}</Text>
-             <Text>{(rota.trechos||[]).map(t=>t.linha||nomeModal(t.modal)).join(" → ")}</Text>
-             <Text style={s.hint}>{textoCaminhada(rota.caminhada_m)}</Text>
-             {rota.tarifa_centavos==null&&rota.estimativa_tarifa?.status==="estimativa"&&rota.estimativa_tarifa.cenarios.map(c=>
-               <Text key={c.pagamento} style={s.hint}>{c.pagamento+": R$ "+(c.centavos/100).toFixed(2).replace(".",",")+" (estimativa)"}</Text>)}
+             <Text style={{fontSize:20,fontWeight:"700",color:"#172f50"}}>{"Rota "+(i+1)+(indiceRota===i?" · Selecionada":"")}</Text>
+             <View nativeID={"resumo-rota-"+i} style={{gap:6,marginTop:8}}>
+               <Text style={{fontSize:18,lineHeight:26,color:"#172f50"}}>{"Tempo estimado: "+rota.tempo_min+" min"}</Text>
+               <Text style={{fontSize:18,lineHeight:26,color:"#172f50"}}>{textoCaminhada(rota.caminhada_m)}</Text>
+               <Text style={{fontSize:18,lineHeight:26,color:"#172f50"}}>{textoTrocas(rota.trechos)}</Text>
+               <Text style={{fontSize:18,lineHeight:26,color:"#172f50"}}>{"Custo: "+textoTarifa(rota)}</Text>
+               {rota.tarifa_centavos==null&&rota.estimativa_tarifa?.status==="estimativa"&&rota.estimativa_tarifa.cenarios.map(c=>
+                 <Text key={c.pagamento} style={{fontSize:18,lineHeight:26,color:"#172f50"}}>{c.pagamento+": R$ "+(c.centavos/100).toFixed(2).replace(".",",")+" (estimativa)"}</Text>)}
+             </View>
+             <Text style={{fontSize:16,lineHeight:24,marginTop:8,color:"#334c63"}}>{(rota.trechos||[]).map(t=>t.linha||nomeModal(t.modal)).join(" → ")}</Text>
 
            </Pressable>)}
          </View>}
@@ -475,6 +482,7 @@ export default function Home(){
             <Text style={v.recommendedBadge}>{"TRAJETO DISPONÍVEL · "+(resultado.modal==="onibus"?"ÔNIBUS":resultado.modal==="ferroviario"?"METRÔ / TREM":resultado.modal==="todos"?"TRANSPORTE PÚBLICO":"A PÉ")}</Text>
             <View style={v.recommendedTop}><Text style={v.duration}>{resultado.tempo_min} min</Text><Text style={v.fare}>{textoTarifa(resultado)}</Text></View>
             <Text style={v.routeSequenceText}>Fonte: Transitous / OpenStreetMap · Horários estimados</Text>
+            <Text style={{fontSize:18,lineHeight:26,color:"#172f50"}}>{textoTrocas(resultado.trechos)}</Text>
             <View style={v.itineraryHeader}>
               <Text style={v.itineraryHeading}>Etapas da viagem</Text>
               <Text style={v.itineraryCount}>{(resultado.trechos||[]).length} etapas</Text>

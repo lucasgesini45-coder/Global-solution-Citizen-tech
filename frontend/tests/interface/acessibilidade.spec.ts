@@ -451,3 +451,16 @@ test('destaca vantagens por rota e preserva seleção',async({page})=>{
  await segunda.click();
  await expect(segunda).toHaveAttribute('aria-pressed','true');
 });
+
+test('resumo legível descreve tempo caminhada custo e trocas ao teclado',async({page})=>{
+ await preparar(page);
+ const alternativa={...rota,tempo_min:25,caminhada_m:400,tarifa_centavos:530,trechos:[{...rota.trechos[0],modal:'BUS',linha:'L1'},{...rota.trechos[0],modal:'WALK'},{...rota.trechos[0],modal:'BUS',linha:'L2'}]};
+ await page.route('**/rotas/reais',r=>r.fulfill({json:{...rota,alternativas:[rota,alternativa]}}));
+ await buscar(page).click();
+ const cartao=page.getByRole('button',{name:'Selecionar rota 2',exact:true});
+ await expect(cartao).toHaveAccessibleDescription(/Tempo estimado: 25 min.*400 m.*1 troca de transporte prevista.*R\$ 5,30/);
+ await cartao.focus();await page.keyboard.press('Enter');
+ await expect(cartao).toHaveAttribute('aria-pressed','true');
+ await expect(cartao).toContainText('Rota 2 · Selecionada');
+ await expect(cartao.getByText('Tempo estimado: 25 min')).toHaveCSS('font-size','18px');
+});
