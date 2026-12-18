@@ -15,9 +15,10 @@ MODULOS = (
 META = 85
 
 def verificar(relatorio):
+    arquivos = {nome.replace("\\", "/"): dados for nome, dados in relatorio["files"].items()}
     falhas=[]
     for caminho in MODULOS:
-        arquivo=relatorio["files"].get(caminho)
+        arquivo = arquivos.get(caminho)
         resumo=arquivo["summary"] if arquivo else {}
         total=resumo.get("num_statements",0)
         cobertas=resumo.get("covered_lines",0)

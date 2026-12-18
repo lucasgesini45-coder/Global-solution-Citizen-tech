@@ -2,7 +2,6 @@
 """Testes de importação GTFS (T-GT01 a T-GT13)."""
 
 import io
-from pathlib import Path
 import sqlite3
 import zipfile
 import pytest
@@ -11,6 +10,9 @@ from backend.src.db.conexao import conectar, iniciar_banco
 from backend.src.transporte.importar_gtfs import importar_gtfs
 from backend.src.transporte.validacao import mapear_modal
 from backend.tests.fixtures.gerar_gtfs_demo import gerar_gtfs_mini_zip
+
+
+pytestmark = pytest.mark.usefixtures("isolar_relatorios")
 
 
 def criar_zip_modificado(zip_base_bytes: bytes, arquivos_alterar: dict[str, str]) -> bytes:
@@ -398,7 +400,7 @@ def test_t_gt11_relatorio_importacao(tmp_path):
         origem_dados="teste",
         caminho_banco=caminho_banco,
     )
-    caminho_rel = Path(__file__).resolve().parents[3] / "docs" / "relatorio_importacao_sptrans.md"
+    caminho_rel = tmp_path / "docs" / "relatorio_importacao_sptrans.md"
     assert caminho_rel.exists()
     conteudo = caminho_rel.read_text(encoding="utf-8")
     assert "SHA-256" in conteudo
