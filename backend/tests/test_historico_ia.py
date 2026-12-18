@@ -116,9 +116,17 @@ def test_postgres_real_isolamento_retencao_e_exclusao(monkeypatch):
         assert "interacoes" not in r.json()
         with h.conectar() as conn:
             with conn.cursor() as cur:
+                cur.execute(
+                    "UPDATE citizen_ia_historico_v2 SET criado_em=NOW() - INTERVAL '29 days' "
+                    "WHERE sessao_hash=%s",
+                    (h.chave_sessao(a),),
+                )
                 cur.execute("UPDATE citizen_ia_historico_v2 SET criado_em=NOW()-INTERVAL '31 days' WHERE sessao_hash=%s",(h.chave_sessao(b),))
         assert h.limpar_expirados() >= 1
         assert ler(b)==[]
+        preservadas = ler(a)
+        assert len(preservadas) == 1
+        assert preservadas[0]["pergunta"] == "Como emitir cartão?"
         assert client.post("/agente/historico/apagar",json={"sessao":str(a)}).json()["status"]=="apagado"
         assert ler(a)==[]
     finally:
