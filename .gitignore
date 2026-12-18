@@ -39,3 +39,7 @@ backend/data/gtfs/
 relatorios_locais/
 relatorios_seguranca/
 coletas_locais/
+
+# Cobertura local do backend
+/.coverage
+/cobertura-testes.json

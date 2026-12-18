@@ -7,6 +7,8 @@ from backend.src.transporte.importar_gtfs import importar_gtfs
 from backend.tests.fixtures.gerar_gtfs_demo import gerar_gtfs_mini_zip
 from backend.src.db.conexao import conectar
 
+pytestmark = pytest.mark.usefixtures("isolar_relatorios")
+
 def test_url_oficial():
     assert validar_url("https://www.sptrans.com.br/tarifas")
     for url in ("http://www.sptrans.com.br","https://www.sptrans.com.br.evil.test","https://x@www.sptrans.com.br"):

@@ -8,6 +8,8 @@ from backend.tests.transporte.test_importar_gtfs import criar_zip_modificado
 from backend.src.db.conexao import conectar
 import pytest
 
+pytestmark = pytest.mark.usefixtures("isolar_relatorios")
+
 def test_intervalos_reais():
     etapas=[
         {"modal":"BUS","linha":"A","para":"P1","embarque":"2026-12-07T09:00:00-03:00","desembarque":"2026-12-07T09:10:00-03:00","duracao_segundos":600},
