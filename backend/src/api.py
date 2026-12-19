@@ -1,5 +1,6 @@
 # encoding: utf-8
 """API única para site e celular."""
+import os
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
@@ -14,7 +15,11 @@ from .agente_api import router as router_agente
 app = FastAPI(title="Citizen Mobilidade", version="0.1.0")
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["http://localhost:8081", "http://127.0.0.1:8081", "http://localhost:19006"],
+    allow_origins=["http://localhost:8081", "http://127.0.0.1:8081", "http://localhost:19006"] + [
+        origem.strip().rstrip("/")
+        for origem in os.getenv("CITIZEN_CORS_ORIGINS", "").split(",")
+        if origem.strip() and origem.strip() != "*"
+    ],
     allow_origin_regex=r"^https?://(localhost|127\.0\.0\.1):[0-9]+$",
     allow_methods=["GET", "POST"],
     allow_headers=["Content-Type"],

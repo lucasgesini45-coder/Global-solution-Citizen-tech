@@ -554,3 +554,8 @@ A interface destaca menor tempo estimado, menor distância a pé e menor custo e
 ## Resumo legível das alternativas
 
 Cartões de rota exibem título e seleção textual, tempo estimado, caminhada, trocas previstas e custos por pagamento em linhas separadas, com fonte de 18 px para os indicadores. O nome do botão permanece estável e recebe descrição associada no navegador e dica acessível nativa. Trocas são estimadas pelas etapas de transporte; etapas consecutivas com o mesmo tripId não contam como novo embarque. Dados ausentes ou modalidade desconhecida exigem conferência. A IA auxiliou na implementação e nos testes de teclado, descrição acessível e contagem. Testes automatizados não substituem validação manual com VoiceOver nem comprovam acessibilidade universal.
+
+
+## Acesso de teste pelo iPhone na rede local
+
+A API retornava sugestões ao abrir o link diretamente no Safari, mas não autorizava a origem HTTP do frontend na rede local. Foi adicionada a variável CITIZEN_CORS_ORIGINS, com origens completas separadas por vírgulas; as origens localhost existentes permanecem. A configuração ignora entradas vazias e o curinga *, mantendo a autorização explícita por esquema, host e porta. Exemplo de desenvolvimento: CITIZEN_CORS_ORIGINS="http://192.168.0.18:8081" python -m uvicorn backend.src.api:app --reload --host 0.0.0.0 --port 8000. O frontend deve iniciar com EXPO_PUBLIC_API_URL=http://192.168.0.18:8000 npm run web -- --host lan --port 8081. Substituir pelo IP atual do Mac e reiniciar os serviços após alterar variáveis. Usar na rede particular de teste; esta configuração não é autenticação. A IA auxiliou no diagnóstico e em testes de GET, preflight POST, localhost e bloqueio de origens não cadastradas.
