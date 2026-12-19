@@ -464,3 +464,24 @@ test('resumo legível descreve tempo caminhada custo e trocas ao teclado',async(
  await expect(cartao).toContainText('Rota 2 · Selecionada');
  await expect(cartao.getByText('Tempo estimado: 25 min')).toHaveCSS('font-size','18px');
 });
+
+test('mapa reserva altura no celular sem sobrepor sugestões',async({page})=>{
+ await page.setViewportSize({width:390,height:844});
+ await preparar(page);
+ await page.route('**/rotas/reais',r=>r.fulfill({json:{...rota,alternativas:[rota,{...rota,tempo_min:30}]}}));
+ async function verificarLayout(){
+  const mapa=await page.getByTestId('painel-mapa').boundingBox();
+  const desenho=await page.getByLabel('Mapa OpenFreeMap Positron',{exact:true}).boundingBox();
+  const rotas=await page.getByTestId('painel-rotas').boundingBox();
+  expect(desenho!.height).toBeGreaterThanOrEqual(389);
+  expect(mapa!.height).toBeGreaterThan(desenho!.height);
+  expect(rotas!.y).toBeGreaterThanOrEqual(mapa!.y+mapa!.height);
+  expect(desenho!.y+desenho!.height).toBeLessThanOrEqual(mapa!.y+mapa!.height);
+ }
+ await verificarLayout();
+ await buscar(page).click();
+ await page.getByRole('button',{name:'Selecionar rota 2',exact:true}).click();
+ await verificarLayout();
+ await page.setViewportSize({width:844,height:390});
+ await verificarLayout();
+});

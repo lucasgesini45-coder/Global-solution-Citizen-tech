@@ -440,7 +440,7 @@ export default function Home(){
 
        </View>
 
-       <View style={[v.mapCard,mobile&&v.mapCardMobile]}>
+       <View testID="painel-mapa" style={[v.mapCard,mobile&&v.mapCardMobile]}>
          <View style={v.mapHeader}><Text style={v.mapTitle}>Mapa do trajeto</Text><View style={v.mapBadge}><Icone name="map-outline" size={15} color="#0069d2"/><Text style={v.mapBadgeText}>Mapa interativo</Text></View></View>
          <MapaPreview url={preview} pontos={pontos} trajeto={resultado?.trajeto} trechos={resultado?.trechos} height={mobile?390:680} pickMode={selecionarNoMapa} onMapPick={marcarNoMapa}/>
          <View style={v.mapBottom}>
@@ -449,7 +449,7 @@ export default function Home(){
          </View>
        </View>
 
-       <View style={[v.routesPanel,mobile&&v.routesPanelMobile]}>
+       <View testID="painel-rotas" style={[v.routesPanel,mobile&&v.routesPanelMobile]}>
          <View style={v.resultsHeader}><Text style={v.resultsTitle}>Trajetos sugeridos</Text><Icone name="options-outline" size={20} color="#667c92"/></View>
          <View style={v.departure}><Icone name="time-outline" size={15} color="#667c92"/><Text style={v.departureText}>Rota calculada</Text><Text style={v.departureCount}>{resultado?(alternativas.length===1?"1 itinerário":alternativas.length+" itinerários"):"Aguardando busca"}</Text></View>
          {!!respostaRotas?.aviso_alternativas&&<Text style={s.hint}>{respostaRotas.aviso_alternativas}</Text>}
@@ -636,8 +636,8 @@ const v=StyleSheet.create({
  routeDisclaimer:{color:"#667c92",fontSize:11,marginTop:8},
  emptyResults:{backgroundColor:"rgba(255,255,255,.86)",borderRadius:24,minHeight:200,padding:23,justifyContent:"center",alignItems:"center",gap:10},
  emptyResultsTitle:{fontWeight:"600",color:"#1d2633",fontSize:14},emptyResultsCopy:{color:"#667c92",fontSize:12,textAlign:"center",lineHeight:19},
- mapCard:{backgroundColor:"#eff5fb",borderRadius:20,padding:12,flex:1,minWidth:0,borderWidth:1,borderColor:"rgba(255,255,255,.8)",shadowColor:"#336191",shadowOpacity:.10,shadowRadius:36,elevation:2},
- mapCardMobile:{flex:0,width:"100%"},
+ mapCard:{backgroundColor:"#eff5fb",borderRadius:20,padding:12,flexGrow:1,flexShrink:1,flexBasis:0,minWidth:0,borderWidth:1,borderColor:"rgba(255,255,255,.8)",shadowColor:"#336191",shadowOpacity:.10,shadowRadius:36,elevation:2},
+ mapCardMobile:{flexGrow:0,flexShrink:0,flexBasis:"auto",width:"100%"},
  mapHeader:{flexDirection:"row",alignItems:"center",justifyContent:"space-between",marginBottom:13,paddingHorizontal:2},
  mapTitle:{color:"#1d2633",fontSize:18,fontWeight:"700"},mapBadge:{backgroundColor:"#fff",paddingHorizontal:11,paddingVertical:8,borderRadius:16,flexDirection:"row",alignItems:"center",gap:6},mapBadgeText:{color:"#0069d2",fontSize:12,fontWeight:"500"},
  mapBottom:{backgroundColor:"rgba(255,255,255,.88)",borderRadius:15,padding:13,marginTop:12,flexDirection:"row",alignItems:"center",gap:9},

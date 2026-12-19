@@ -559,3 +559,8 @@ Cartões de rota exibem título e seleção textual, tempo estimado, caminhada, 
 ## Acesso de teste pelo iPhone na rede local
 
 A API retornava sugestões ao abrir o link diretamente no Safari, mas não autorizava a origem HTTP do frontend na rede local. Foi adicionada a variável CITIZEN_CORS_ORIGINS, com origens completas separadas por vírgulas; as origens localhost existentes permanecem. A configuração ignora entradas vazias e o curinga *, mantendo a autorização explícita por esquema, host e porta. Exemplo de desenvolvimento: CITIZEN_CORS_ORIGINS="http://192.168.0.18:8081" python -m uvicorn backend.src.api:app --reload --host 0.0.0.0 --port 8000. O frontend deve iniciar com EXPO_PUBLIC_API_URL=http://192.168.0.18:8000 npm run web -- --host lan --port 8081. Substituir pelo IP atual do Mac e reiniciar os serviços após alterar variáveis. Usar na rede particular de teste; esta configuração não é autenticação. A IA auxiliou no diagnóstico e em testes de GET, preflight POST, localhost e bloqueio de origens não cadastradas.
+
+
+## Altura do mapa no layout móvel
+
+Após teste no iPhone, a captura mostrou o painel de trajetos sobrepondo o mapa. O contêiner utilizava flex:0 no layout em coluna. Foram substituídos os atalhos flex por flexGrow, flexShrink e flexBasis explícitos: no celular, flexBasis auto e flexShrink zero preservam a altura do conteúdo. Foi adicionado teste de limites dos painéis, altura do mapa, seleção de alternativa e mudança de orientação. A IA auxiliou no diagnóstico e na correção; a verificação automatizada com viewport móvel não substitui novo teste no Safari do iPhone.
