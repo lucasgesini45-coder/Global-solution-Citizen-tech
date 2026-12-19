@@ -4,6 +4,7 @@ from datetime import date, datetime
 from pathlib import Path
 from urllib.parse import urlsplit
 from zoneinfo import ZoneInfo
+from .estimativa_trilhos import MODOS, estimar_trilhos
 
 REGRAS = Path(__file__).resolve().parents[1] / "data" / "tarifas_sptrans.json"
 FUSO = ZoneInfo("America/Sao_Paulo")
@@ -21,6 +22,8 @@ def estimar_tarifas(viagem, *, hoje=None):
     legs = viagem.get("legs")
     if not isinstance(legs, list) or not legs or any(not isinstance(l, dict) for l in legs):
         return saida
+    if any(l.get("mode") in MODOS for l in legs):
+        return estimar_trilhos(viagem, regras, hoje)
     pagos = []
     for leg in legs:
         if leg.get("mode") == "WALK":

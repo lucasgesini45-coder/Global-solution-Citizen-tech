@@ -27,7 +27,7 @@ type Modal = "todos"|"ferroviario"|"onibus"|"ape";
 type Acesso = {id:string;nome:string;endereco:string;detalhe:string;fonte:string;aviso:string};
 type Endereco = {numero?:string|null;nome_fonte?:string;acessos_documentados?:Acesso[];numero_compartilhado?:boolean;ref_entradas?:string;entrada_mapa?:boolean;logradouro?:string;cidade?:string;acesso_documentado?:Acesso;nome:string;lat:number;lon:number;fonte:string;numero_solicitado?:string|null;numero_confirmado?:boolean;aviso_numero?:string|null};
 type Trecho = {metadados_provedor?:{tripId?:string};geometria_sem_deslocamento?:boolean;aviso_geometria?:string|null;modal:string;linha?:string|null;cor_linha?:string|null;paradas?:{nome:string;lat:number;lon:number}[];destino_linha?:string|null;de:string;para:string;tempo_min:number;trajeto:number[][]};
-type Resultado = {estimativa_tarifa?:{status:string;cenarios:{pagamento:string;centavos:number}[];aviso:string;fonte:string;consultada_em:string};priorizou_menos_caminhada?:boolean;alternativas?:Resultado[];aviso_alternativas?:string;tipo:string;fonte:string;tempo_min:number;distancia_m:number|null;tarifa_centavos:number|null;seguranca:{status:string};trajeto:number[][];trechos?:Trecho[];aviso:string;modal?:string;caminhada_m?:number|null;caminhada_longa?:boolean;acessibilidade?:{status:string;aviso:string;solicitou_sem_degraus?:boolean}};
+type Resultado = {estimativa_tarifa?:{rotulo_fonte?:string;status:string;cenarios:{pagamento:string;centavos:number}[];aviso:string;fonte:string;consultada_em:string};priorizou_menos_caminhada?:boolean;alternativas?:Resultado[];aviso_alternativas?:string;tipo:string;fonte:string;tempo_min:number;distancia_m:number|null;tarifa_centavos:number|null;seguranca:{status:string};trajeto:number[][];trechos?:Trecho[];aviso:string;modal?:string;caminhada_m?:number|null;caminhada_longa?:boolean;acessibilidade?:{status:string;aviso:string;solicitou_sem_degraus?:boolean}};
 type Consulta = {resposta:string;origem_resposta:string;fontes:{referencia:string;data_verificacao:string}[];sugestoes:string[];aviso:string|null;rota:Resultado|null};
 type RotaDemo = {ordem:number;tempo_total_min:number;espera_min:number;caminhada_m:number;baldeacoes:number;saida:string;chegada:string;custo:{centavos:number|null;confirmado:boolean};seguranca:{status:string};acessibilidade:string;trechos:{tipo:string;modal:string|null;linha:string|null}[]};
 type RespostaDemo = {modo:string;origem_dados:string;cenario:string;partida_exemplo:string;aviso:string;resultado:{rotas:RotaDemo[];erro?:{mensagem:string}|null}};
@@ -530,7 +530,7 @@ export default function Home(){
               <Text style={s.dropText}>Estimativas para esta viagem</Text>
               {resultado.estimativa_tarifa.cenarios.map(c=><Text key={c.pagamento}>{c.pagamento+": R$ "+(c.centavos/100).toFixed(2).replace(".",",")}</Text>)}
               <Text style={s.hint}>{resultado.estimativa_tarifa.aviso}</Text>
-              <Text style={s.hint}>Fonte SPTrans · conferida em {resultado.estimativa_tarifa.consultada_em}</Text>
+              <Text style={s.hint}>Fonte {resultado.estimativa_tarifa.rotulo_fonte||"SPTrans"} · conferida em {resultado.estimativa_tarifa.consultada_em}</Text>
             </View>}
             {resultado.tarifa_centavos==null&&resultado.estimativa_tarifa?.status!=="estimativa"&&<Text style={s.hint}>{resultado.estimativa_tarifa?.aviso||"O provedor não informou uma tarifa completa para esta viagem."} Custo desconhecido não significa gratuidade.</Text>}
             {Platform.OS==="web"&&<View style={{marginTop:14,gap:8}}>
