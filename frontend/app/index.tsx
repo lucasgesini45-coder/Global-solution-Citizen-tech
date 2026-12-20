@@ -25,7 +25,7 @@ function Text(props: React.ComponentProps<typeof RNText>) {
 type Icon = React.ComponentProps<typeof Ionicons>["name"];
 type Modal = "todos"|"ferroviario"|"onibus"|"ape";
 type Acesso = {id:string;nome:string;endereco:string;detalhe:string;fonte:string;aviso:string};
-type Endereco = {numero?:string|null;nome_fonte?:string;acessos_documentados?:Acesso[];numero_compartilhado?:boolean;ref_entradas?:string;entrada_mapa?:boolean;logradouro?:string;cidade?:string;acesso_documentado?:Acesso;nome:string;lat:number;lon:number;fonte:string;numero_solicitado?:string|null;numero_confirmado?:boolean;aviso_numero?:string|null};
+type Endereco = {aviso_localizacao?:string;numero?:string|null;nome_fonte?:string;acessos_documentados?:Acesso[];numero_compartilhado?:boolean;ref_entradas?:string;entrada_mapa?:boolean;logradouro?:string;cidade?:string;acesso_documentado?:Acesso;nome:string;lat:number;lon:number;fonte:string;numero_solicitado?:string|null;numero_confirmado?:boolean;aviso_numero?:string|null};
 type Trecho = {metadados_provedor?:{tripId?:string};geometria_sem_deslocamento?:boolean;aviso_geometria?:string|null;modal:string;linha?:string|null;cor_linha?:string|null;paradas?:{nome:string;lat:number;lon:number}[];destino_linha?:string|null;de:string;para:string;tempo_min:number;trajeto:number[][]};
 type Resultado = {estimativa_tarifa?:{rotulo_fonte?:string;status:string;cenarios:{pagamento:string;centavos:number}[];aviso:string;fonte:string;consultada_em:string};priorizou_menos_caminhada?:boolean;alternativas?:Resultado[];aviso_alternativas?:string;tipo:string;fonte:string;tempo_min:number;distancia_m:number|null;tarifa_centavos:number|null;seguranca:{status:string};trajeto:number[][];trechos?:Trecho[];aviso:string;modal?:string;caminhada_m?:number|null;caminhada_longa?:boolean;acessibilidade?:{status:string;aviso:string;solicitou_sem_degraus?:boolean}};
 type Consulta = {resposta:string;origem_resposta:string;fontes:{referencia:string;data_verificacao:string}[];sugestoes:string[];aviso:string|null;rota:Resultado|null};
@@ -183,6 +183,7 @@ function CampoEndereco({titulo,valor,mudar,selecionar,escolhido,placeholder}:{
        placeholder="Número do imóvel (opcional)" placeholderTextColor="#667c92" style={s.textInput}/>
    </View>
    {escolhido&&<Text style={s.hint} accessibilityLabel={"Endereço completo de "+titulo}>{escolhido.nome}</Text>}
+   {escolhido?.aviso_localizacao&&<Text accessibilityRole="alert" style={s.hint}>{escolhido.aviso_localizacao}</Text>}
    {escolhido?.entrada_mapa&&<Text style={s.hint}>Entrada escolhida no OpenStreetMap. Abertura e passagem sem escadas não verificadas.</Text>}
    {escolhido?.aviso_numero && <Text accessibilityRole="alert" style={s.hint}>{"Número solicitado: "+escolhido.numero_solicitado+". "+escolhido.aviso_numero}</Text>}
    {(escolhido?.acesso_documentado||(!escolhido&&acessoEscolhido))&&<Text style={s.hint}>{(escolhido?.acesso_documentado||acessoEscolhido)?.nome}. {(escolhido?.acesso_documentado||acessoEscolhido)?.aviso}</Text>}
@@ -202,7 +203,7 @@ function CampoEndereco({titulo,valor,mudar,selecionar,escolhido,placeholder}:{
    {!!lista.length && <View style={s.drop} accessibilityLabel={"Sugestões de "+titulo}>
      {lista.map((end,i)=><View key={end.ref_entradas||i}><Pressable style={s.dropItem} onPress={()=>{setRevalidar(null);selecionar({...end,nome_fonte:end.nome,nome:end.numero_solicitado?comNumero(end.nome,end.numero_solicitado):end.nome,...(acessoEscolhido?{acesso_documentado:acessoEscolhido}:{})});setLista([]);setAcessos([]);setMensagem("");}} accessibilityRole="button" accessibilityLabel={(end.numero_compartilhado?"Usar ponto aproximado de ":"Selecionar ")+end.nome}>
        <Icone name="location-outline" color="#5b67b2" size={17}/>
-       <View style={{flex:1}}><Text style={s.dropText}>{end.nome}</Text>{end.aviso_numero&&<Text style={s.hint}>{end.aviso_numero}</Text>}</View>
+       <View style={{flex:1}}><Text style={s.dropText}>{end.nome}</Text>{end.aviso_localizacao&&<Text style={s.hint}>{end.aviso_localizacao}</Text>}{end.aviso_numero&&<Text style={s.hint}>{end.aviso_numero}</Text>}</View>
      </Pressable>
      {end.ref_entradas&&!acessoEscolhido&&!end.aviso_numero&&<EntradasMapa local={end} buscarAcesso={a=>{
        setRevalidar(null);setAcessoEscolhido(a);setNumero("");setLista([]);setAcessos([]);mudar(a.endereco);

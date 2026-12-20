@@ -37,3 +37,6 @@ backend/data/gtfs/
 # Resultados locais dos testes de navegador
 frontend/test-results/
 frontend/playwright-report/
+
+# Catálogos públicos importados localmente (recriados pelo importador)
+backend/data/catalogos/

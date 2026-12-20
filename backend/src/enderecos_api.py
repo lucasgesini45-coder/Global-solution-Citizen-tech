@@ -19,6 +19,7 @@ from urllib.request import Request, urlopen
 
 from fastapi import APIRouter, HTTPException, Query
 from backend.src.acessos_locais import buscar_acessos
+from backend.src.catalogo_saude import buscar_saude
 from backend.src import entradas_mapa
 from pydantic import BaseModel, Field
 
@@ -201,14 +202,19 @@ def sugestoes(q: str = Query(min_length=4, max_length=120), numero: str = ""):
             consulta += ", " + numero
     if len(consulta) < 4:
         return {"resultados": [], "fonte": "OpenStreetMap/Photon"}
-    acessos = buscar_acessos(q)
-    try:
-        resultados = [dict(item) for item in _buscar_cache(consulta)]
-    except HTTPException:
-        if not acessos:
-            raise
-        return {"resultados": [], "acessos": acessos, "fonte": "Catálogo de acessos documentados",
-                "aviso": "A busca no mapa está indisponível. Consulte os acessos documentados; nenhuma coordenada foi presumida."}
+    catalogo = buscar_saude(consulta, numero)
+    acessos = buscar_acessos(q) + catalogo["acessos"]
+    # Catálogo local responde sem aguardar o provedor público. Sem correspondência,
+    # mantém a busca geral de endereços; não faz downloads durante requisições.
+    resultados = catalogo["resultados"]
+    if not resultados and (not catalogo["acessos"] or numero):
+        try:
+            resultados = [dict(item) for item in _buscar_cache(consulta)]
+        except HTTPException:
+            if not acessos:
+                raise
+            return {"resultados": [], "acessos": acessos, "fonte": "Catálogo de acessos documentados",
+                    "aviso": "A busca no mapa está indisponível. Consulte os acessos documentados; nenhuma coordenada foi presumida."}
     for item in resultados:
         if item.get("ref_entradas"):
             documentados = buscar_acessos("", ref=item["ref_entradas"])
@@ -229,7 +235,9 @@ def sugestoes(q: str = Query(min_length=4, max_length=120), numero: str = ""):
             "Número não confirmado pela fonte. Confira o ponto no mapa antes de calcular."
             if numero and not item["numero_confirmado"] else None
         )
-    return {"resultados": resultados, "acessos": acessos, "fonte": "OpenStreetMap/Photon"}
+    return {"resultados": resultados, "acessos": acessos,
+            "fonte": "CNES / Ministério da Saúde" if any(p.get("cnes") for p in resultados) or (not resultados and catalogo["acessos"]) else "OpenStreetMap/Photon",
+            "catalogo_saude": {k:v for k,v in catalogo.items() if k not in ("resultados","acessos")}}
 
 
 class Coordenadas(BaseModel):

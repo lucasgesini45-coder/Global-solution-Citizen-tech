@@ -587,3 +587,12 @@ Fontes consultadas em 18/12/2026: https://www.metro.sp.gov.br/sua-viagem/bilhete
 - Testes cobrem nome versus avenida, município explícito e catálogo quando o provedor só retorna Santa Catarina. O catálogo cobre casos documentados, não todos os estabelecimentos da cidade.
 
 - Verificação externa: a consulta do endereço retornou segmentos da rua e imóveis de outros números, sem confirmar 780. O endereço será exibido, mas sua geolocalização precisa de confirmação; não associar o hospital ao número 539 nem a um centroide de rua.
+
+
+### Catálogo CNES de São Paulo — 20/12/2026
+
+- IA auxiliou a importação em fluxo do ZIP JSON oficial do CNES, filtrando município 355030 e registros sem motivo de desativação, com SQLite local e substituição atômica. A base não acompanha o Git; instalar com `python -m backend.src.importar_cnes`.
+- Busca por nome/endereço normaliza acentos e abreviações, prioriza nome exato e sinaliza correção aproximada. Sem correspondência, mantém Photon. Coordenadas fora do contorno ou inválidas não viram pontos de rota.
+- Validação real: 647.084 registros lidos, 30.019 importados da capital, 28.937 com coordenadas aprovadas na triagem e 1.082 somente como endereço. Hospital Paulista e Sírio-Libanês encontrados sem rede; erro `hospital paulsita` recuperou Hospital Paulista.
+- Limites: triagem geométrica e ausência de motivo de desativação não comprovam porta, precisão, funcionamento atual ou acessibilidade. Data de importação não é vistoria. Nenhuma API de segurança ou acessibilidade é liberada por este catálogo.
+- Validação: 502 testes de backend e 30 subtestes, TypeScript sem erros, dois testes de interface (desktop/celular) aprovados. Aviso preexistente de depreciação Starlette permanece. Fontes e procedimento em `docs/catalogo_saude_cnes.md`.
