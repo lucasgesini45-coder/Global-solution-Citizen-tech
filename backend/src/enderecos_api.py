@@ -156,6 +156,7 @@ def _buscar_cache(consulta: str) -> list[dict]:
             vistos.add(chave)
             resultados.append({**({"ref_entradas": ref} if ref else {}), "nome": nome, "lat": lat, "lon": lon,
                                "fonte": "OpenStreetMap/Photon", "numero": str(numero) if numero else None,
+                               "nome_estabelecimento": str(nome_local or ""),
                                "bairro": str(props.get("district") or ""),
                                "cidade": str(props.get("city") or ""),
                                "logradouro": str(rua or nome_local or "")})
@@ -164,7 +165,9 @@ def _buscar_cache(consulta: str) -> list[dict]:
     alvo = re.sub(r"^(?:rua|avenida|av\.?|r\.?)\s+", "", _texto_busca(consulta)).split(",")[0]
     def prioridade(item):
         logradouro = re.sub(r"^(?:rua|avenida|av\.?|r\.?)\s+", "", _texto_busca(item["logradouro"]))
-        return (_texto_busca(item["cidade"]) != "sao paulo", logradouro != alvo)
+        nome_consultado = _texto_busca(consulta).split(",")[0].strip()
+        nome_exato = _texto_busca(item.get("nome_estabelecimento", "")) == nome_consultado
+        return (_texto_busca(item["cidade"]) != "sao paulo", not nome_exato, logradouro != alvo)
     if len(_consultas_endereco(consulta)) > 1:
         resultados.sort(key=prioridade)
     return resultados[:8]

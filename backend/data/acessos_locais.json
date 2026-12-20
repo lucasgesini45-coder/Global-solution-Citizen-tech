@@ -76,6 +76,25 @@
           "data_consulta_fonte": "2026-12-19"
         }
       ]
+    },
+    {
+      "nome": "Hospital Paulista",
+      "apelidos": [
+        "Hospital Paulista de Otorrinolaringologia"
+      ],
+      "acessos": [
+        {
+          "id": "hospital_paulista_vila_clementino",
+          "nome": "Hospital Paulista — Vila Clementino",
+          "endereco": "Rua Doutor Diogo de Faria, 780, Vila Clementino, São Paulo",
+          "detalhe": "Hospital especializado em ouvido, nariz e garganta. Este endereço não é o Hospital Santa Catarina da Avenida Paulista. Confirme o setor e a entrada antes da visita.",
+          "termos_busca": [
+            "Hospital Paulista Vila Clementino São Paulo"
+          ],
+          "fonte": "https://www.hospitalpaulista.com.br/institucional/",
+          "data_consulta_fonte": "2026-12-19"
+        }
+      ]
     }
   ]
 }

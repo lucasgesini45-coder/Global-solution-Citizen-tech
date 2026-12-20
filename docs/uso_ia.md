@@ -577,3 +577,13 @@ Fontes consultadas em 18/12/2026: https://www.metro.sp.gov.br/sua-viagem/bilhete
 - Nomes de secretarias/prefeituras não recebem o prefixo de rua na busca complementar.
 - Testes verificam homônimos, esferas distintas, outras cidades, falha do provedor e ausência de confirmação do número. Detalhes e fontes em `docs/busca_secretarias_saude.md`.
 - Limitação observada: o mapa confirmou o número municipal 172, mas não o estadual 188. O catálogo não inventa coordenadas nem autoriza acessibilidade; o ponto estadual continua pendente de confirmação.
+
+
+### Hospital Paulista e correspondência por nome — 19/12/2026
+
+- Reproduzida consulta no Photon que retorna Hospital Santa Catarina, Avenida Paulista, para `Hospital Paulista`.
+- Catálogo documentado inclui Hospital Paulista na Rua Doutor Diogo de Faria, 780, Vila Clementino, São Paulo; fonte institucional: https://www.hospitalpaulista.com.br/institucional/ (consulta em 19/12/2026). Nenhuma coordenada de porta foi cadastrada ou presumida.
+- Sugestões da capital priorizam nome exato do estabelecimento antes de correspondência de logradouro. Demais resultados não são renomeados nem excluídos; localidade explícita preserva ordem do provedor.
+- Testes cobrem nome versus avenida, município explícito e catálogo quando o provedor só retorna Santa Catarina. O catálogo cobre casos documentados, não todos os estabelecimentos da cidade.
+
+- Verificação externa: a consulta do endereço retornou segmentos da rua e imóveis de outros números, sem confirmar 780. O endereço será exibido, mas sua geolocalização precisa de confirmação; não associar o hospital ao número 539 nem a um centroide de rua.
