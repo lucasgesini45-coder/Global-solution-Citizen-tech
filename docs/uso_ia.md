@@ -569,3 +569,11 @@ Após teste no iPhone, a captura mostrou o painel de trajetos sobrepondo o mapa.
 ## Estimativa inicial de metrô e trem
 
 Fontes consultadas em 18/12/2026: https://www.metro.sp.gov.br/sua-viagem/bilhetes-cartoes/ , https://www.sptrans.com.br/tarifas e https://www.metro.sp.gov.br/sua-viagem/horarios/ . Valores unitário 540 centavos e integrado comum 938 centavos. A nova tabela é revisável até 31/12/2026, prazo interno de conferência, não data oficial de fim da tarifa. A identificação usa o GTFS integrado publicado pela SPTrans, com domínio e códigos de linhas delimitados; não confunde publicador com operadora. Suporta um acesso aos trilhos e até três ônibus distintos na janela comum de três horas, entrada nos trilhos nas primeiras duas horas. QR Code e dinheiro são cenário separado sem integração. Domingo gratuito não zera a tarifa dos trilhos. Transferências reconhecidas inicialmente: Paraíso e Ana Rosa (1/2), Sé (1/3) e Vila Prudente (2/15), com mesmo identificador e nome de estação, caminhadas internas e horário diurno compatível; pressupõe permanência na área paga. Reentrada, transferências não cadastradas e linhas com regras especiais não recebem preço inventado. Na faixa potencial de Madrugador (4h a 6h15), somente QR Code é estimado, pois partida do trem não comprova hora da catraca. Benefícios pessoais, vale-transporte e operadores não identificados permanecem fora do escopo. Testes cobrem limites temporais, UTC, dias gratuitos, imutabilidade, códigos inválidos e transferências. A IA auxiliou na pesquisa oficial, implementação e testes; não comprova a tarifa efetivamente debitada.
+
+
+### Busca das Secretarias de Saúde — 19/12/2026
+
+- IA auxiliou na reprodução da lacuna do Photon e na inclusão das sedes municipal e estadual no catálogo de endereços documentados, com fontes institucionais e data de consulta.
+- Nomes de secretarias/prefeituras não recebem o prefixo de rua na busca complementar.
+- Testes verificam homônimos, esferas distintas, outras cidades, falha do provedor e ausência de confirmação do número. Detalhes e fontes em `docs/busca_secretarias_saude.md`.
+- Limitação observada: o mapa confirmou o número municipal 172, mas não o estadual 188. O catálogo não inventa coordenadas nem autoriza acessibilidade; o ponto estadual continua pendente de confirmação.

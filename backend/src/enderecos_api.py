@@ -85,7 +85,7 @@ def _consultas_endereco(consulta):
     consultas = [consulta if explicita else consulta + ", São Paulo"]
     texto = _texto_busca(consulta)
     prefixos = ("rua ", "avenida ", "av. ", "av ", "r. ", "travessa ", "alameda ",
-                "hospital ", "maternidade ", "clinica ", "shopping ", "estacao ", "praca ", "estrada ")
+                "secretaria ", "prefeitura ", "hospital ", "maternidade ", "clinica ", "shopping ", "estacao ", "praca ", "estrada ")
     # Nomes curtos também podem designar um logradouro, não só uma cidade.
     if not explicita and not texto.startswith(prefixos) and len(texto.split()) <= 3:
         consultas.append("Rua " + consulta + ", São Paulo")
