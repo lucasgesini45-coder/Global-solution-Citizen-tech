@@ -127,3 +127,42 @@ def test_luz_nao_libera_ligacao_nao_confirmada(alteracao):
 def test_luz_limites_de_horario(inicio, disponivel):
     r = resultado(luz(inicio), hoje=date(2026, 12, 21))
     assert (r['status'] == 'estimativa') is disponivel
+
+
+def klabin(inverter=False, inicio='2026-12-21T10:00:00-03:00'):
+    # IDs conferidos no itinerário real Eucaliptos → Trianon-Masp.
+    a = leg(linha='METRÔ L5', inicio=inicio)
+    b = leg(linha='METRÔ L2', minuto=13, inicio=inicio)
+    a['to'] = {'name': 'Chácara Klabin', 'stopId': 'br-sao-paulo_9206443'}
+    b['from'] = {'name': 'Chácara Klabin', 'stopId': 'br-sao-paulo_9206550'}
+    if inverter:
+        a['routeId'], b['routeId'] = b['routeId'], a['routeId']
+        a['to'], b['from'] = b['from'], a['to']
+    w = dict(mode='WALK', startTime=a['endTime'], endTime=b['startTime'],
+             **{'from': deepcopy(a['to']), 'to': deepcopy(b['from'])})
+    return [a, w, b]
+
+
+@pytest.mark.parametrize('inverter', [False, True])
+def test_klabin_duas_linhas_cobram_uma_entrada(inverter):
+    trechos = klabin(inverter)
+    original = deepcopy(trechos)
+    assert precos(trechos) == [540, 540]
+    assert trechos == original
+
+
+@pytest.mark.parametrize('alteracao', ['id', 'nome', 'linha', 'sem_caminhada', 'desvio'])
+def test_klabin_nao_libera_transferencia_por_nome_apenas(alteracao):
+    a, w, b = klabin()
+    trechos = [a, w, b]
+    if alteracao == 'id': b['from']['stopId'] = 'outro'
+    elif alteracao == 'nome': b['from']['name'] = 'Santa Cruz'
+    elif alteracao == 'linha': b['routeId'] = 'br-sao-paulo_METRÔ L1'
+    elif alteracao == 'sem_caminhada': trechos = [a, b]
+    elif alteracao == 'desvio': w['to']['stopId'] = 'rua'
+    assert precos(trechos) == []
+
+
+@pytest.mark.parametrize('inicio', ['2026-12-21T04:29:00-03:00', '2026-12-21T23:47:00-03:00'])
+def test_klabin_transferencia_fora_do_horario_nao_estimado(inicio):
+    assert precos(klabin(inicio=inicio)) == []

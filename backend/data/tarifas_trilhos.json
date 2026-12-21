@@ -1,5 +1,5 @@
 {
-  "versao": "trilhos-comum-2026-12-21",
+  "versao": "trilhos-comum-2026-12-21-klabin",
   "consultada_em": "2026-12-18",
   "vigencia_inicio": "2026-01-06",
   "revisar_apos": "2026-12-31",
@@ -40,6 +40,23 @@
         {
           "linha": 11,
           "stop_id": "br-sao-paulo_18940"
+        }
+      ],
+      "fonte": "https://www.metro.sp.gov.br/pt_BR/sua-viagem/horarios/",
+      "fonte_identificadores": "https://api.transitous.org/api/v6/plan",
+      "inicio_minuto": 280,
+      "fim_minuto_exclusivo": 1440
+    },
+    {
+      "estacao": "CHACARA KLABIN",
+      "pontos": [
+        {
+          "linha": 5,
+          "stop_id": "br-sao-paulo_9206443"
+        },
+        {
+          "linha": 2,
+          "stop_id": "br-sao-paulo_9206550"
         }
       ],
       "fonte": "https://www.metro.sp.gov.br/pt_BR/sua-viagem/horarios/",

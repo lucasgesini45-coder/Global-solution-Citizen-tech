@@ -606,3 +606,12 @@ Fontes consultadas em 18/12/2026: https://www.metro.sp.gov.br/sua-viagem/bilhete
 - Referência oficial conferida: https://www.metro.sp.gov.br/pt_BR/sua-viagem/horarios/ — Luz, Linha 11-Coral. Identificadores conferidos no endpoint público https://api.transitous.org/api/v6/plan em 21/12/2026.
 - Testes cobrem dois ônibus municipais + metrô + trem, domingo/dia útil, sentidos inversos, IDs divergentes, ausência de caminhada, desvio, horários inválidos e passagem pela meia-noite. Reexecução com itinerários reais retornou estimativas para as opções municipais; uma opção ARTESP permaneceu indisponível.
 - Limitações: valores continuam estimados por forma de pagamento; dependem da permanência na área paga e das condições declaradas. Não valida acessibilidade, não inclui ônibus intermunicipais e não altera a vigência da tabela de tarifas (revisão até 31/12/2026).
+
+
+### 21/12/2026 — Transferência Chácara Klabin (linhas 5 e 2)
+
+- Relato do usuário: rota Eucaliptos → Trianon-Masp com custo indisponível, embora fosse somente metrô.
+- Consulta real ao Transitous reproduziu a troca entre `br-sao-paulo_9206443` (L5) e `br-sao-paulo_9206550` (L2). Incluído esse par no catálogo, nos dois sentidos, sem relaxar as verificações de caminhada, IDs, linhas e horários.
+- Integração gratuita e horário 04h40–00h00 conferidos em https://www.metro.sp.gov.br/pt_BR/sua-viagem/horarios/. O cálculo conservador exige o embarque seguinte antes de meia-noite e permanência na área paga.
+- Validação: testes dos dois sentidos, divergências de estação/linha, caminhada ausente, desvio e horários fora da janela; reprodução com resposta real do provedor passou a estimar uma entrada de R$ 5,40 (crédito comum ou QR Code unitário), conforme tabela vigente do projeto.
+- A revisão da tabela permanece limitada a 31/12/2026; a mudança não certifica acessibilidade ou condições operacionais atuais.
