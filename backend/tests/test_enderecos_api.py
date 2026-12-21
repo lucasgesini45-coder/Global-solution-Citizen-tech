@@ -65,8 +65,8 @@ class EnderecosTestes(unittest.TestCase):
         url = request.call_args.args[0]
         self.assertIn("q=Avenida+Paulista", url)
         self.assertNotIn("lang=", url)
-        self.assertNotIn("lat=", url)
-        self.assertNotIn("lon=", url)
+        self.assertIn("lat=-23.5505", url)
+        self.assertIn("lon=-46.6333", url)
         self.assertEqual(len(resposta), 1)
         _buscar_cache.cache_clear()
 

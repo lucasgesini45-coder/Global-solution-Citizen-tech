@@ -94,11 +94,12 @@ def test_importacao_nao_armazena_contatos_ou_documentos_pessoais(tmp_path):
     assert b'privado@exemplo' not in path.read_bytes()
 
 
-def test_api_responde_sem_photon_e_preserva_numero(banco,monkeypatch):
+def test_api_preserva_cnes_e_numero_quando_photon_falha(banco,monkeypatch):
     monkeypatch.setenv('CITIZEN_CNES_DB',str(banco))
-    with patch.object(api,'_buscar_cache',side_effect=AssertionError('Não consultar rede')):
+    with patch.object(api,'_buscar_cache',side_effect=api.HTTPException(503, 'Indisponível')):
         r=api.sugestoes('Hospital Paulista',numero='780')
     assert r['fonte']=='CNES / Ministério da Saúde'
+    assert 'incompleta' in r['aviso']
     ponto=r['resultados'][0]
     assert ponto['numero_confirmado'] is True
     assert ponto['coordenada_porta_confirmada'] is False
@@ -117,7 +118,7 @@ def test_api_sem_coordenada_nao_inventa_ponto(tmp_path,monkeypatch):
     path=tmp_path/'base.sqlite3'
     importar(zipar(tmp_path,[registro(NU_LATITUDE='',NU_LONGITUDE='')]),path)
     monkeypatch.setenv('CITIZEN_CNES_DB',str(path))
-    with patch.object(api,'_buscar_cache',side_effect=AssertionError('Não consultar rede')):
+    with patch.object(api,'_buscar_cache',side_effect=api.HTTPException(503, 'Indisponível')):
         r=api.sugestoes('Hospital Paulista',numero='')
     assert r['resultados']==[]
     assert any(a['id']=='cnes_0000123' for a in r['acessos'])

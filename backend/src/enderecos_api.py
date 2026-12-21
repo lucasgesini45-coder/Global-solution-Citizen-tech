@@ -79,6 +79,40 @@ def _texto_busca(valor):
                             if not unicodedata.combining(c)).split())
 
 
+def _prioridade_endereco(item, consulta):
+    """Ordena fontes juntas pelo nome procurado, sem favorecer o CNES."""
+    partes = [p.strip() for p in _texto_busca(consulta).split(',')]
+    alvo = partes[0]
+    localidades = [p for p in partes[1:] if p and not p[0].isdigit()]
+    cidade = _texto_busca(item.get('cidade', ''))
+    fora_localidade = (cidade not in localidades if localidades else cidade != 'sao paulo')
+    nome = _texto_busca(item.get('nome_estabelecimento') or item.get('nome', '').split(',')[0])
+    rua = _texto_busca(item.get('logradouro', ''))
+    ignorar = {'de', 'da', 'do', 'das', 'dos', 'e'}
+    termos = set(re.findall(r'\w+', alvo)) - ignorar
+    def cobertura(texto):
+        return len(termos & set(re.findall(r'\w+', texto))) / max(len(termos), 1)
+    frase = bool(alvo and (' ' + alvo + ' ') in (' ' + nome + ' '))
+    entrada = item.get('tipo_resultado') in {'entrance', 'highway', 'barrier'} and not alvo.startswith(('entrada', 'rua ', 'avenida ', 'av. '))
+    return (fora_localidade,
+            nome != alvo, not frase, -cobertura(nome), entrada,
+            not nome.startswith('entrada principal'), len(nome), not bool(item.get('numero')),
+            -cobertura(rua + ' ' + str(item.get('numero') or '')))
+
+
+def _combinar_resultados(consulta, *fontes):
+    candidatos = [dict(p) for fonte in fontes for p in fonte]
+    candidatos.sort(key=lambda p: _prioridade_endereco(p, consulta))
+    vistos, resultados = set(), []
+    for item in candidatos:
+        chave = (item.get('ref_entradas') or '', _texto_busca(item.get('nome', '')),
+                 item.get('lat'), item.get('lon'), item.get('numero'))
+        if chave not in vistos:
+            vistos.add(chave)
+            resultados.append(item)
+    return resultados[:20]
+
+
 def _consultas_endereco(consulta):
     # Contexto da aplicação: São Paulo. Localidade escrita após vírgula é
     # preservada. Não substituir o que a pessoa digitou por uma rua presumida.
@@ -109,7 +143,8 @@ def _buscar_cache(consulta: str) -> list[dict]:
         # q mantém compatibilidade com o Photon público. Complementos são
         # pesquisas reais, nunca endereços ou coordenadas inventados.
         try:
-            dados = _json_http(PHOTON_URL + "?" + urlencode({"q": termo, "limit": 10}))
+            dados = _json_http(PHOTON_URL + "?" + urlencode({"q": termo, "limit": 40,
+                "bbox": "-47.4,-24.2,-45.8,-23.0", "lat": -23.5505, "lon": -46.6333}))
             features.extend(dados.get("features", []))
             sucessos += 1
         except HTTPException as exc:
@@ -158,20 +193,11 @@ def _buscar_cache(consulta: str) -> list[dict]:
             resultados.append({**({"ref_entradas": ref} if ref else {}), "nome": nome, "lat": lat, "lon": lon,
                                "fonte": "OpenStreetMap/Photon", "numero": str(numero) if numero else None,
                                "nome_estabelecimento": str(nome_local or ""),
+                               "tipo_resultado": str(props.get("osm_key") or ""),
                                "bairro": str(props.get("district") or ""),
                                "cidade": str(props.get("city") or ""),
                                "logradouro": str(rua or nome_local or "")})
-    # Rua exata na capital antes de homônimos de outros municípios. Ordem
-    # original do provedor desempata bairros: a pessoa continua escolhendo.
-    alvo = re.sub(r"^(?:rua|avenida|av\.?|r\.?)\s+", "", _texto_busca(consulta)).split(",")[0]
-    def prioridade(item):
-        logradouro = re.sub(r"^(?:rua|avenida|av\.?|r\.?)\s+", "", _texto_busca(item["logradouro"]))
-        nome_consultado = _texto_busca(consulta).split(",")[0].strip()
-        nome_exato = _texto_busca(item.get("nome_estabelecimento", "")) == nome_consultado
-        return (_texto_busca(item["cidade"]) != "sao paulo", not nome_exato, logradouro != alvo)
-    if len(_consultas_endereco(consulta)) > 1:
-        resultados.sort(key=prioridade)
-    return resultados[:8]
+    return _combinar_resultados(consulta, resultados)
 
 
 @router.get("/enderecos/entradas")
@@ -204,17 +230,18 @@ def sugestoes(q: str = Query(min_length=4, max_length=120), numero: str = ""):
         return {"resultados": [], "fonte": "OpenStreetMap/Photon"}
     catalogo = buscar_saude(consulta, numero)
     acessos = buscar_acessos(q) + catalogo["acessos"]
-    # Catálogo local responde sem aguardar o provedor público. Sem correspondência,
-    # mantém a busca geral de endereços; não faz downloads durante requisições.
-    resultados = catalogo["resultados"]
-    if not resultados and (not catalogo["acessos"] or numero):
-        try:
-            resultados = [dict(item) for item in _buscar_cache(consulta)]
-        except HTTPException:
-            if not acessos:
-                raise
-            return {"resultados": [], "acessos": acessos, "fonte": "Catálogo de acessos documentados",
-                    "aviso": "A busca no mapa está indisponível. Consulte os acessos documentados; nenhuma coordenada foi presumida."}
+    # CNES é uma fonte complementar. Uma clínica em um shopping não deve
+    # impedir a consulta ao próprio shopping ou a outros locais no mapa.
+    aviso_busca = None
+    try:
+        gerais = _buscar_cache(consulta)
+    except HTTPException:
+        if not acessos and not catalogo['resultados']:
+            raise
+        gerais = []
+        aviso_busca = ('Busca geral temporariamente indisponível. Exibindo somente os dados locais disponíveis; '
+                       'a lista pode estar incompleta. Tente novamente em alguns instantes.')
+    resultados = _combinar_resultados(consulta, catalogo['resultados'], gerais)
     for item in resultados:
         if item.get("ref_entradas"):
             documentados = buscar_acessos("", ref=item["ref_entradas"])
@@ -235,9 +262,11 @@ def sugestoes(q: str = Query(min_length=4, max_length=120), numero: str = ""):
             "Número não confirmado pela fonte. Confira o ponto no mapa antes de calcular."
             if numero and not item["numero_confirmado"] else None
         )
-    return {"resultados": resultados, "acessos": acessos,
-            "fonte": "CNES / Ministério da Saúde" if any(p.get("cnes") for p in resultados) or (not resultados and catalogo["acessos"]) else "OpenStreetMap/Photon",
+    fontes = list(dict.fromkeys(p.get('fonte') for p in resultados if p.get('fonte')))
+    return {"resultados": resultados, "acessos": acessos, "aviso": aviso_busca,
+            "fonte": " + ".join(fontes) or ("Catálogo de acessos documentados" if acessos and not resultados else "OpenStreetMap/Photon"),
             "catalogo_saude": {k:v for k,v in catalogo.items() if k not in ("resultados","acessos")}}
+
 
 
 class Coordenadas(BaseModel):

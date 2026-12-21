@@ -112,6 +112,7 @@ function CampoEndereco({titulo,valor,mudar,selecionar,escolhido,placeholder}:{
  escolhido:Endereco|null;placeholder:string;
 }) {
  const [lista,setLista]=useState<Endereco[]>([]);
+ const [limiteLista,setLimiteLista]=useState(8);
  const [acessos,setAcessos]=useState<Acesso[]>([]);
  const [acessoEscolhido,setAcessoEscolhido]=useState<Acesso|null>(null);
  const [numero,setNumero]=useState("");
@@ -120,7 +121,7 @@ function CampoEndereco({titulo,valor,mudar,selecionar,escolhido,placeholder}:{
  const [buscando,setBuscando]=useState(false);
  const [mensagem,setMensagem]=useState("");
  useEffect(()=>{
-   setAcessos([]);setLista([]);
+   setAcessos([]);setLista([]);setLimiteLista(8);
    if(escolhido || valor.trim().length<4){setLista([]);setMensagem("");setBuscando(false);return;}
    const controller=new AbortController();
    const timer=setTimeout(async()=>{
@@ -136,7 +137,7 @@ function CampoEndereco({titulo,valor,mudar,selecionar,escolhido,placeholder}:{
        const data=await resp.json();
        if(controller.signal.aborted)return;
        setAcessos(Array.isArray(data.acessos)?data.acessos:[]);
-       const pontos:Endereco[]=Array.isArray(data.resultados)?data.resultados.filter((p:Endereco)=>Number.isFinite(p.lat)&&Number.isFinite(p.lon)).slice(0,8):[];
+       const pontos:Endereco[]=Array.isArray(data.resultados)?data.resultados.filter((p:Endereco)=>Number.isFinite(p.lat)&&Number.isFinite(p.lon)).slice(0,20):[];
        const normalizar=(v:string)=>v.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().trim().replace(/^av\.?\s+/,"avenida ").replace(/^r\.?\s+/,"rua ");
        const opcoes=acessoEscolhido?pontos.filter(p=>(p.numero_confirmado===true||p.numero_compartilhado===true)&&
          normalizar(p.logradouro||"")===normalizar(acessoEscolhido.endereco.split(",")[0])&&
@@ -155,6 +156,7 @@ function CampoEndereco({titulo,valor,mudar,selecionar,escolhido,placeholder}:{
          setMensagem("Escolha abaixo o endereço com o número informado para confirmar o novo ponto.");
        }
        setLista(opcoes);
+       if(data.aviso)setMensagem(data.aviso);
        if(!opcoes.length&&acessoEscolhido)setMensagem("O mapa não confirmou a rua, o número e a cidade deste acesso. Confira o endereço ou marque o ponto no mapa.");
        else if(!opcoes.length&&!data.acessos?.length)setMensagem("Nenhum endereço encontrado. Experimente informar rua e bairro ou cidade.");
      }catch(e){if(!controller.signal.aborted){setLista([]);setMensagem("Não foi possível acessar a busca em "+API+". Verifique se a API está iniciada.");}}
@@ -201,7 +203,7 @@ function CampoEndereco({titulo,valor,mudar,selecionar,escolhido,placeholder}:{
      </View>)}
    </View>}
    {!!lista.length && <View style={s.drop} accessibilityLabel={"Sugestões de "+titulo}>
-     {lista.map((end,i)=><View key={end.ref_entradas||i}><Pressable style={s.dropItem} onPress={()=>{setRevalidar(null);selecionar({...end,nome_fonte:end.nome,nome:end.numero_solicitado?comNumero(end.nome,end.numero_solicitado):end.nome,...(acessoEscolhido?{acesso_documentado:acessoEscolhido}:{})});setLista([]);setAcessos([]);setMensagem("");}} accessibilityRole="button" accessibilityLabel={(end.numero_compartilhado?"Usar ponto aproximado de ":"Selecionar ")+end.nome}>
+     {lista.slice(0,limiteLista).map((end,i)=><View key={end.ref_entradas||i}><Pressable style={s.dropItem} onPress={()=>{setRevalidar(null);selecionar({...end,nome_fonte:end.nome,nome:end.numero_solicitado?comNumero(end.nome,end.numero_solicitado):end.nome,...(acessoEscolhido?{acesso_documentado:acessoEscolhido}:{})});setLista([]);setAcessos([]);setMensagem("");}} accessibilityRole="button" accessibilityLabel={(end.numero_compartilhado?"Usar ponto aproximado de ":"Selecionar ")+end.nome}>
        <Icone name="location-outline" color="#5b67b2" size={17}/>
        <View style={{flex:1}}><Text style={s.dropText}>{end.nome}</Text>{end.aviso_localizacao&&<Text style={s.hint}>{end.aviso_localizacao}</Text>}{end.aviso_numero&&<Text style={s.hint}>{end.aviso_numero}</Text>}</View>
      </Pressable>
@@ -211,6 +213,9 @@ function CampoEndereco({titulo,valor,mudar,selecionar,escolhido,placeholder}:{
        setRevalidar(null);selecionar(p);setLista([]);setAcessos([]);setMensagem("");
      }}/>}
      </View>)}
+     {lista.length>limiteLista&&<Pressable accessibilityRole="button" accessibilityLabel={"Mostrar mais endereços de "+titulo} onPress={()=>setLimiteLista(n=>n+8)} style={{minHeight:48,padding:12}}>
+       <Text style={{color:"#145a94"}}>Mostrar mais endereços</Text>
+     </Pressable>}
    </View>}
    {!!mensagem && !escolhido && <Text style={s.hint}>{mensagem}</Text>}
  </View>;

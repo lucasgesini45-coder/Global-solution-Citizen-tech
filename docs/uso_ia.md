@@ -615,3 +615,11 @@ Fontes consultadas em 18/12/2026: https://www.metro.sp.gov.br/sua-viagem/bilhete
 - Integração gratuita e horário 04h40–00h00 conferidos em https://www.metro.sp.gov.br/pt_BR/sua-viagem/horarios/. O cálculo conservador exige o embarque seguinte antes de meia-noite e permanência na área paga.
 - Validação: testes dos dois sentidos, divergências de estação/linha, caminhada ausente, desvio e horários fora da janela; reprodução com resposta real do provedor passou a estimar uma entrada de R$ 5,40 (crédito comum ou QR Code unitário), conforme tabela vigente do projeto.
 - A revisão da tabela permanece limitada a 31/12/2026; a mudança não certifica acessibilidade ou condições operacionais atuais.
+
+
+### 21/12/2026 — Busca geral combinada com CNES
+
+- Corrigido bloqueio da busca geral quando CNES encontrava correspondência parcial. CNES e Photon agora são consultados e ordenados juntos; uma clínica dentro de um shopping não substitui a busca pelo shopping.
+- Photon limitado à região atendida e ampliado para 40 candidatos; até 20 sugestões ordenadas, oito inicialmente visíveis e botão para mostrar mais. Nome e localidade explícita preservados; falha da busca geral gera aviso de cobertura parcial.
+- Consultas reais confirmaram o Shopping Cidade São Paulo na Avenida Paulista, tanto com o nome completo quanto com “Cidade São Paulo”. Testes verificam manutenção do Hospital Paulista, mistura das fontes, ausência de coordenadas, número, duplicação e localidades.
+- Não há promessa de base completa. Escala depende de provedor/índice geral sustentável e atualizado, além do CNES. Detalhes e referências em `docs/busca_enderecos_fontes.md`.
