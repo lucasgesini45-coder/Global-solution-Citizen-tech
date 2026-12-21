@@ -596,3 +596,13 @@ Fontes consultadas em 18/12/2026: https://www.metro.sp.gov.br/sua-viagem/bilhete
 - Validação real: 647.084 registros lidos, 30.019 importados da capital, 28.937 com coordenadas aprovadas na triagem e 1.082 somente como endereço. Hospital Paulista e Sírio-Libanês encontrados sem rede; erro `hospital paulsita` recuperou Hospital Paulista.
 - Limites: triagem geométrica e ausência de motivo de desativação não comprovam porta, precisão, funcionamento atual ou acessibilidade. Data de importação não é vistoria. Nenhuma API de segurança ou acessibilidade é liberada por este catálogo.
 - Validação: 502 testes de backend e 30 subtestes, TypeScript sem erros, dois testes de interface (desktop/celular) aprovados. Aviso preexistente de depreciação Starlette permanece. Fontes e procedimento em `docs/catalogo_saude_cnes.md`.
+
+
+### 21/12/2026 — Tarifa da transferência Luz (linhas 1 e 11)
+
+- Problema observado na gravação Hospital Paulista → Hospital Santa Marcelina: custo indisponível em trajetos com troca entre as linhas 1–Azul e 11–Coral.
+- Consulta real ao Transitous confirmou dois IDs distintos para Luz: `br-sao-paulo_18872` (L1) e `br-sao-paulo_18940` (L11). A igualdade de IDs anteriormente exigida impedia a estimativa.
+- Catálogo ampliado somente para esse par documentado, nos dois sentidos. Exige caminhada explícita entre os IDs, nomes e linhas correspondentes, sequência temporal coerente e transferência entre 04h40 e antes de 00h00. Não libera qualquer caminhada pelo nome da estação.
+- Referência oficial conferida: https://www.metro.sp.gov.br/pt_BR/sua-viagem/horarios/ — Luz, Linha 11-Coral. Identificadores conferidos no endpoint público https://api.transitous.org/api/v6/plan em 21/12/2026.
+- Testes cobrem dois ônibus municipais + metrô + trem, domingo/dia útil, sentidos inversos, IDs divergentes, ausência de caminhada, desvio, horários inválidos e passagem pela meia-noite. Reexecução com itinerários reais retornou estimativas para as opções municipais; uma opção ARTESP permaneceu indisponível.
+- Limitações: valores continuam estimados por forma de pagamento; dependem da permanência na área paga e das condições declaradas. Não valida acessibilidade, não inclui ônibus intermunicipais e não altera a vigência da tabela de tarifas (revisão até 31/12/2026).

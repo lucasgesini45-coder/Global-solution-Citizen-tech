@@ -15,6 +15,45 @@ def normalizar(texto):
     return ''.join(c for c in unicodedata.normalize('NFKD', str(texto or '').upper()) if not unicodedata.combining(c)).strip()
 
 
+def transferencia_catalogada(anterior, atual, regras):
+    """Reconhece a ligação entre IDs distintos, sem liberar por nome apenas.
+
+    Exige uma caminhada explícita entre as duas paradas catalogadas,
+    em ordem cronológica e dentro do horário de transferência conferido.
+    """
+    a, b = anterior['leg']['to'], atual['leg']['from']
+    caminhos = atual['caminhos']
+    if len(caminhos) != 1:
+        return False
+    w = caminhos[0]
+    try:
+        inicio = datetime.fromisoformat(w['startTime'].replace('Z', '+00:00'))
+        fim = datetime.fromisoformat(w['endTime'].replace('Z', '+00:00'))
+        if inicio.utcoffset() is None or fim.utcoffset() is None:
+            return False
+        inicio, fim = inicio.astimezone(FUSO), fim.astimezone(FUSO)
+        if not anterior['fim'] <= inicio < fim <= atual['inicio']:
+            return False
+        if not anterior['fim'].date() == inicio.date() == fim.date() == atual['inicio'].date():
+            return False
+        if w['from']['stopId'] != a['stopId'] or w['to']['stopId'] != b['stopId']:
+            return False
+        pontos = {(anterior['numero'], a['stopId']), (atual['numero'], b['stopId'])}
+        for regra in regras.get('transferencias_entre_paradas', []):
+            esperados = {(p['linha'], p['stop_id']) for p in regra['pontos']}
+            nomes = [normalizar(p.get('name')) for p in (a, b, w['from'], w['to'])]
+            if pontos != esperados or any(n != regra['estacao'] for n in nomes):
+                continue
+            # O embarque seguinte deve ocorrer antes do fechamento. Não se
+            # presume a hora da catraca se o itinerário atravessa meia-noite.
+            return all(regra['inicio_minuto'] <= t.hour * 60 + t.minute
+                       < regra['fim_minuto_exclusivo']
+                       for t in (inicio, fim, atual['inicio']))
+    except (KeyError, TypeError, ValueError, AttributeError):
+        return False
+    return False
+
+
 def estimar_trilhos(viagem, onibus, hoje):
     regras = json.loads((Path(__file__).resolve().parents[1] / 'data/tarifas_trilhos.json').read_text())
     r = dict(status='indisponivel', cenarios=[], fonte=regras['fontes'][0], fontes=regras['fontes'],
@@ -69,10 +108,11 @@ def estimar_trilhos(viagem, onibus, hoje):
         estacao = a.get('stopId')
         caminhada_interna = all(isinstance(w.get('from'),dict) and isinstance(w.get('to'),dict) and w['from'].get('stopId') == estacao == w['to'].get('stopId') for w in atual['caminhos'])
         consecutivos = pagos.index(atual) == pagos.index(anterior)+1
-        if not (consecutivos and estacao and estacao == b.get('stopId') and nome == normalizar(b.get('name'))
-                and set(par) == {anterior['numero'],atual['numero']} and caminhada_interna
-                and anterior['inicio'].date() == atual['inicio'].date()
-                and atual['inicio'].hour*60+atual['inicio'].minute >= 280):
+        mesma_parada = (estacao and estacao == b.get('stopId') and nome == normalizar(b.get('name'))
+                        and set(par) == {anterior['numero'], atual['numero']} and caminhada_interna
+                        and anterior['inicio'].date() == atual['inicio'].date()
+                        and atual['inicio'].hour * 60 + atual['inicio'].minute >= 280)
+        if not (consecutivos and (mesma_parada or transferencia_catalogada(anterior, atual, regras))):
             r['aviso']='A transferência entre linhas ou a reentrada nos trilhos precisa de conferência tarifária.'
             return r
     buses = [p for p in pagos if p['numero'] is None]

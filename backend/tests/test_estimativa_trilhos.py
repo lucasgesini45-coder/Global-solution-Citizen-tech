@@ -73,3 +73,57 @@ def test_transferencia_com_estacao_nula():
     a,b=leg(),leg(linha='METRÔ L2',minuto=20)
     a['to']=None
     assert precos([a,b])==[]
+
+
+def luz(inicio='2026-12-21T10:00:00-03:00', inverter=False):
+    # IDs observados no Transitous em 21/12/2026; horários de teste simulados.
+    a = leg(linha='METRÔ L1', inicio=inicio)
+    b = leg('REGIONAL_RAIL', 'CPTM L11', 13, inicio)
+    a['to'] = {'name': 'Luz', 'stopId': 'br-sao-paulo_18872'}
+    b['from'] = {'name': 'Luz', 'stopId': 'br-sao-paulo_18940'}
+    if inverter:
+        a['routeId'], b['routeId'] = b['routeId'], a['routeId']
+        a['mode'], b['mode'] = b['mode'], a['mode']
+        a['to'], b['from'] = b['from'], a['to']
+    w = dict(mode='WALK', startTime=a['endTime'], endTime=b['startTime'],
+             **{'from': deepcopy(a['to']), 'to': deepcopy(b['from'])})
+    return [a, w, b]
+
+
+@pytest.mark.parametrize('inverter', [False, True])
+@pytest.mark.parametrize('dia,esperado', [('2026-12-20', [540, 540]), ('2026-12-21', [938, 1600])])
+def test_luz_com_dois_onibus_e_dois_ids(dia, esperado, inverter):
+    inicio = dia + 'T10:00:00-03:00'
+    trechos = [leg('BUS', '6338-10', -20, inicio), *luz(inicio, inverter),
+               leg('BUS', '3741-10', 40, inicio)]
+    original = deepcopy(trechos)
+    r = resultado(trechos, hoje=date(2026, 12, 21))
+    assert [c['centavos'] for c in r['cenarios']] == esperado
+    assert trechos == original
+
+
+@pytest.mark.parametrize('alteracao', ['id', 'nome', 'linha', 'sem_caminhada', 'desvio',
+                                      'horario_ausente', 'sem_fuso', 'sobreposicao', 'onibus_no_meio'])
+def test_luz_nao_libera_ligacao_nao_confirmada(alteracao):
+    a, w, b = luz()
+    trechos = [a, w, b]
+    if alteracao == 'id': b['from']['stopId'] = 'outra'
+    elif alteracao == 'nome': b['from']['name'] = 'Outra estação'
+    elif alteracao == 'linha': b['routeId'] = 'br-sao-paulo_CPTM L12'
+    elif alteracao == 'sem_caminhada': trechos = [a, b]
+    elif alteracao == 'desvio': w['to']['stopId'] = 'rua_fora_da_estacao'
+    elif alteracao == 'horario_ausente': del w['startTime']
+    elif alteracao == 'sem_fuso': w['startTime'] = '2026-12-21T10:10:00'
+    elif alteracao == 'sobreposicao': w['endTime'] = '2026-12-21T10:14:00-03:00'
+    elif alteracao == 'onibus_no_meio':
+        b['startTime'] = '2026-12-21T10:22:00-03:00'
+        trechos.insert(2, leg('BUS', 'A', 11, '2026-12-21T10:00:00-03:00'))
+    assert resultado(trechos, hoje=date(2026, 12, 21))['status'] == 'indisponivel'
+
+
+@pytest.mark.parametrize('inicio,disponivel', [('2026-12-21T04:29:00-03:00', False),
+    ('2026-12-21T04:30:00-03:00', True), ('2026-12-21T23:46:00-03:00', True),
+    ('2026-12-21T23:47:00-03:00', False), ('2026-12-21T23:55:00-03:00', False)])
+def test_luz_limites_de_horario(inicio, disponivel):
+    r = resultado(luz(inicio), hoje=date(2026, 12, 21))
+    assert (r['status'] == 'estimativa') is disponivel

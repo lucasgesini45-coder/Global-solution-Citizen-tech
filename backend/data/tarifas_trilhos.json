@@ -1,10 +1,51 @@
 {
-  "versao": "trilhos-comum-2026-12-18",
+  "versao": "trilhos-comum-2026-12-21",
   "consultada_em": "2026-12-18",
   "vigencia_inicio": "2026-01-06",
   "revisar_apos": "2026-12-31",
   "centavos_unitario": 540,
   "centavos_integrado": 938,
-  "fontes": ["https://www.metro.sp.gov.br/sua-viagem/bilhetes-cartoes/", "https://www.sptrans.com.br/tarifas", "https://www.metro.sp.gov.br/sua-viagem/horarios/"],
-  "transferencias": {"PARAISO": [1, 2], "ANA ROSA": [1, 2], "SE": [1, 3], "VILA PRUDENTE": [2, 15]}
+  "fontes": [
+    "https://www.metro.sp.gov.br/sua-viagem/bilhetes-cartoes/",
+    "https://www.sptrans.com.br/tarifas",
+    "https://www.metro.sp.gov.br/sua-viagem/horarios/"
+  ],
+  "transferencias": {
+    "PARAISO": [
+      1,
+      2
+    ],
+    "ANA ROSA": [
+      1,
+      2
+    ],
+    "SE": [
+      1,
+      3
+    ],
+    "VILA PRUDENTE": [
+      2,
+      15
+    ]
+  },
+  "transferencias_consultadas_em": "2026-12-21",
+  "transferencias_entre_paradas": [
+    {
+      "estacao": "LUZ",
+      "pontos": [
+        {
+          "linha": 1,
+          "stop_id": "br-sao-paulo_18872"
+        },
+        {
+          "linha": 11,
+          "stop_id": "br-sao-paulo_18940"
+        }
+      ],
+      "fonte": "https://www.metro.sp.gov.br/pt_BR/sua-viagem/horarios/",
+      "fonte_identificadores": "https://api.transitous.org/api/v6/plan",
+      "inicio_minuto": 280,
+      "fim_minuto_exclusivo": 1440
+    }
+  ]
 }
