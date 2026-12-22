@@ -14,6 +14,7 @@ import {avaliarEtapa,novaEvidencia,gpsValido,type PosicaoGPS} from "../component
 import ComparacaoAlternativas, {type CriterioComparacao} from "../components/ComparacaoAlternativas";
 import SeletorPartida, {resolverPartida, type DiaPartida, type ModoPartida} from "../components/SeletorPartida";
 import Baldeacoes, {type TransferenciaDetalhe} from "../components/Baldeacoes";
+import CoberturaDados from "../components/CoberturaDados";
 import {cores, fonteInterface, horarioBR, moedaBR as moeda, Text} from "../components/tema";
 
 const API = (process.env.EXPO_PUBLIC_API_URL || "http://127.0.0.1:8000").replace(/\/$/, "");
@@ -396,7 +397,7 @@ export default function Home(){
    </View>
 
    <View style={[v.container,mobile&&v.containerMobile]}>
-     {aba==="metro"?<MetroNetwork mobile={mobile}/>:aba==="horarios"?<HorariosOnibus api={API} horarios={resultado?.horarios_onibus||[]} temRota={!!resultado} carregando={carregando} voltar={()=>setAba("planejar")}/>:aba==="viagem"?<AssistenteViagem etapas={etapasAtuais} indice={etapaAtual} voltar={()=>setAba("planejar")} horarios={()=>setAba("horarios")} recalcular={()=>setAba("planejar")} temRota={!!resultado} carregando={carregando} gpsAtivo={gpsAtivo} statusGPS={statusGPS} mapa={<View>{controleGPS}<MapaPreview url={preview} pontos={pontos} posicao={gpsConfiavel?posicao:null} seguir={gpsAtivo&&seguirGPS} trajeto={resultado?.trajeto} trechos={resultado?.trechos} height={mobile?320:420}/></View>}/>:aba==="economia"?<PlanejamentoEconomico opcoes={opcoesEconomicas} selecionada={alternativaSelecionada+1} selecionar={usarAlternativa} voltar={()=>setAba("planejar")} temRota={!!resultado}/>:<>
+     {aba==="metro"?<MetroNetwork mobile={mobile}/>:aba==="horarios"?<><HorariosOnibus api={API} horarios={resultado?.horarios_onibus||[]} temRota={!!resultado} carregando={carregando} voltar={()=>setAba("planejar")}/><CoberturaDados api={API}/></>:aba==="viagem"?<AssistenteViagem etapas={etapasAtuais} indice={etapaAtual} voltar={()=>setAba("planejar")} horarios={()=>setAba("horarios")} recalcular={()=>setAba("planejar")} temRota={!!resultado} carregando={carregando} gpsAtivo={gpsAtivo} statusGPS={statusGPS} mapa={<View>{controleGPS}<MapaPreview url={preview} pontos={pontos} posicao={gpsConfiavel?posicao:null} seguir={gpsAtivo&&seguirGPS} trajeto={resultado?.trajeto} trechos={resultado?.trechos} height={mobile?320:420}/></View>}/>:aba==="economia"?<PlanejamentoEconomico opcoes={opcoesEconomicas} selecionada={alternativaSelecionada+1} selecionar={usarAlternativa} voltar={()=>setAba("planejar")} temRota={!!resultado}/>:<>
      <View style={[v.intro,mobile&&v.introMobile]}>
        <Text style={v.eyebrow}>MENOS COMPLICAÇÃO. MAIS CIDADE.</Text>
        <Text style={[v.heading,mobile&&v.headingMobile]}>Seu próximo destino começa aqui.</Text>
