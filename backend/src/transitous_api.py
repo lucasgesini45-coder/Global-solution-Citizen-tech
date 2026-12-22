@@ -6,6 +6,7 @@ Fonte: https://transitous.org/api/ e https://transitous.org/sources/
 """
 from __future__ import annotations
 
+import copy
 import math
 import os
 import re
@@ -15,11 +16,13 @@ from urllib.parse import urlencode
 
 from fastapi import HTTPException
 
+from .cache_ttl import CacheTTL
 from .enderecos_api import _json_http
 from .rotas.tarifas_reais import operador_publicado, SP
 from .rotas.catalogo_tarifario import vigencia_em
 
 TRANSITOUS_URL = "https://api.transitous.org/api/v6/plan"
+_CACHE_PLANO = CacheTTL(ttl_segundos=30, max_entradas=32)
 MODOS_FERROVIARIOS = {"SUBWAY", "SUBURBAN", "REGIONAL_RAIL", "RAIL", "TRAM", "METRO"}
 MODOS_ONIBUS = {"BUS"}
 MODOS_A_PE = {"WALK"}
@@ -289,11 +292,11 @@ def detalhes_temporais(etapas):
             "transferencias":transferencias}
 
 
-def _trechos_viagem(viagem: dict) -> list[dict]:
+def _trechos_viagem(viagem: dict, etapas: list[dict] | None = None) -> list[dict]:
     trechos = []
-    for item in viagem.get("legs", []):
+    for i, item in enumerate(viagem.get("legs", [])):
         modo = str(item.get("mode", "")).upper()
-        trajeto = decodificar_polilinha(item.get("legGeometry") or {})
+        trajeto = etapas[i]["trajeto"] if etapas is not None else decodificar_polilinha(item.get("legGeometry") or {})
         if len(trajeto) < 2:
             # Só desenhamos geometria confirmada pelo provedor, nunca reta inventada.
             continue
@@ -363,14 +366,20 @@ def consultar_transitous(origem, destino, modal: str, priorizar_menos_caminhada:
         "CitizenTechFIAP/0.3 (https://github.com/lucasgesini45-coder/Global-solution-Citizen-tech)"
     )}
     def buscar(parametros):
+        url = TRANSITOUS_URL + "?" + urlencode(parametros)
+        em_cache = _CACHE_PLANO.obter(url)
+        if em_cache is not None:
+            return copy.deepcopy(em_cache)
         try:
-            return _json_http(TRANSITOUS_URL + "?" + urlencode(parametros),
-                              max_bytes=3_000_000, headers=headers)
+            dados = _json_http(url, max_bytes=3_000_000, headers=headers)
         except HTTPException as exc:
             raise HTTPException(status_code=503, detail=(
                 "Não foi possível calcular a rota pelo Transitous: "
                 + str(exc.detail) + " Nenhuma linha fictícia foi desenhada."
             )) from exc
+        if isinstance(dados, dict):
+            _CACHE_PLANO.guardar(url, copy.deepcopy(dados))
+        return dados
 
     descartadas_horario = 0
     def horario_compativel(etapas):
@@ -399,27 +408,30 @@ def consultar_transitous(origem, destino, modal: str, priorizar_menos_caminhada:
         busca_ampliada = True
     # Filtra para garantir que o modo escolhido de fato seja utilizado.
     permitidos = MODOS_ONIBUS if modal == "onibus" else MODOS_FERROVIARIOS
-    if modal in {"onibus", "ferroviario"}:
-        viagens = [v for v in viagens if any(
-            str(leg.get("mode", "")).upper() in permitidos for leg in v.get("legs", [])
-        )]
-    opcoes = []
-    for v in viagens[:16]:
-        etapas, _ = _etapas(v)
-        if not etapas or _numero(v.get("duration")) is None or not horario_compativel(etapas):
-            continue
-        trechos = _trechos_viagem(v)
-        if not trechos:
-            continue
-        if modal == "todos" and not any(t["modal"] in MODOS_ONIBUS | MODOS_FERROVIARIOS for t in etapas):
-            continue
-        if modal in {"onibus", "ferroviario"} and not any(
-            t["modal"] in permitidos for t in trechos
-        ):
-            continue
-        if modal == "ape" and not any(t["modal"] in MODOS_A_PE for t in trechos):
-            continue
-        opcoes.append((v, trechos))
+
+    def filtrar_opcoes(viagens_brutas):
+        if modal in {"onibus", "ferroviario"}:
+            viagens_brutas = [v for v in viagens_brutas if any(
+                str(leg.get("mode", "")).upper() in permitidos for leg in v.get("legs", [])
+            )]
+        resultado = []
+        for v in viagens_brutas[:16]:
+            etapas, validacao = _etapas(v)
+            if not etapas or _numero(v.get("duration")) is None or not horario_compativel(etapas):
+                continue
+            trechos = _trechos_viagem(v, etapas)
+            if not trechos:
+                continue
+            if modal == "todos" and not any(t["modal"] in MODOS_ONIBUS | MODOS_FERROVIARIOS for t in etapas):
+                continue
+            if modal in {"onibus", "ferroviario"} and not any(t["modal"] in permitidos for t in trechos):
+                continue
+            if modal == "ape" and not any(t["modal"] in MODOS_A_PE for t in trechos):
+                continue
+            resultado.append((v, etapas, validacao, trechos))
+        return resultado
+
+    opcoes = filtrar_opcoes(viagens)
     if not opcoes and not busca_ampliada and modal != "ape":
         params_ampliados = {**params, "radius": 1000}
         resposta = buscar(params_ampliados)
@@ -427,17 +439,7 @@ def consultar_transitous(origem, destino, modal: str, priorizar_menos_caminhada:
         if not isinstance(viagens, list):
             viagens = []
         busca_ampliada = True
-        if modal in {"onibus", "ferroviario"}:
-            viagens = [v for v in viagens if any(
-                str(leg.get("mode", "")).upper() in permitidos for leg in v.get("legs", [])
-            )]
-        for v in viagens[:16]:
-            etapas, _ = _etapas(v)
-            if not etapas or _numero(v.get("duration")) is None or not horario_compativel(etapas):
-                continue
-            t = _trechos_viagem(v)
-            if t and ((modal == "todos" and any(item["modal"] in MODOS_ONIBUS | MODOS_FERROVIARIOS for item in etapas)) or (modal != "todos" and any(item["modal"] in permitidos for item in t))):
-                opcoes.append((v, t))
+        opcoes = filtrar_opcoes(viagens)
     if not opcoes and descartadas_horario:
         raise HTTPException(status_code=503, detail="O provedor retornou viagens anteriores à partida solicitada ou sem horário inicial verificável.")
     if not opcoes:
@@ -454,7 +456,7 @@ def consultar_transitous(origem, destino, modal: str, priorizar_menos_caminhada:
             return None
         return round(sum(valores))
     def pontuacao(opcao):
-        viagem, _ = opcao
+        viagem, *_ = opcao
         caminhada = caminhar_metros(viagem)
         tempo = float(viagem.get("duration") or 999999) / 60
         if modal == "ape":
@@ -464,10 +466,9 @@ def consultar_transitous(origem, destino, modal: str, priorizar_menos_caminhada:
         limite = 400 if priorizar_menos_caminhada else 1200
         penalidade = max(0, (caminhada - limite) / (35 if priorizar_menos_caminhada else 100)) if caminhada is not None else 0
         return (caminhada is None, tempo + penalidade)
-    def montar(v, trechos):
+    def montar(v, etapas, validacao, trechos):
         caminhada_m = caminhar_metros(v)
         caminhada_longa = caminhada_m is not None and caminhada_m > 1500
-        etapas, validacao = _etapas(v)
         faltam_trechos = len(trechos) < len(v.get("legs", []))
         lacunas = [{"etapa":i+1,"de":e["de"],"para":e["para"],"modal":e["modal"],
                     "transferencia_interna":e.get("transferencia_interna")} for i,e in enumerate(etapas) if not e["geometria_disponivel"]]
@@ -503,8 +504,8 @@ def consultar_transitous(origem, destino, modal: str, priorizar_menos_caminhada:
 
     alternativas = []
     vistos = set()
-    for v, trechos in sorted(opcoes, key=pontuacao):
-        rota = montar(v, trechos)
+    for v, etapas, validacao, trechos in sorted(opcoes, key=pontuacao):
+        rota = montar(v, etapas, validacao, trechos)
         # Só eliminar duplicatas com etapas, horários, geometria e métricas iguais.
         import json
         chave = json.dumps(rota, sort_keys=True, ensure_ascii=False)

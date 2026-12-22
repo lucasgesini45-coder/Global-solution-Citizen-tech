@@ -2,6 +2,7 @@
 """API única para site e celular."""
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.middleware.gzip import GZipMiddleware
 from pydantic import BaseModel, Field
 
 from .core import carregar, responder, GRAFO
@@ -16,6 +17,7 @@ from .transporte.cobertura_api import router as cobertura_router
 from .horarios_api import router as router_horarios
 
 app = FastAPI(title="Citizen Mobilidade", version="0.1.0")
+app.add_middleware(GZipMiddleware, minimum_size=1024)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["http://localhost:8081", "http://127.0.0.1:8081", "http://localhost:19006"],
