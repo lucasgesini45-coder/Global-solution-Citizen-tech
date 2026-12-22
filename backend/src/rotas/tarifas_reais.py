@@ -6,15 +6,25 @@ import re
 from urllib.parse import urlparse
 from .tarifas_artesp import eh_artesp, referencia_artesp
 from .integracoes_artesp import avaliar_integracao
+from .catalogo_tarifario import carregar_catalogo, vigencia_em
 
-FONTE = "https://www.sptrans.com.br/tarifas"
-INICIO = date(2026, 1, 6)
-VERIFICADO = date(2026, 12, 7)
+_VIGENCIA_BASE = carregar_catalogo()[0]
+FONTE = _VIGENCIA_BASE["fonte"]
+INICIO = _VIGENCIA_BASE["inicio"]
+VERIFICADO = _VIGENCIA_BASE["verificado_em"]
 # Limite operacional de revisão, não data oficial de término da tarifa.
-REVISAR = date(2026, 12, 31)
+REVISAR = _VIGENCIA_BASE["revisar_ate"]
 SP = ZoneInfo("America/Sao_Paulo")
-VALORES = {"comum": (530, 540, 938), "vale_transporte": (582, 592, 1132),
-           "estudante": (265, 270, 535)}
+VALORES = {
+    perfil: (bloco["onibus"], bloco["trilhos"], bloco["integrada"])
+    for perfil, bloco in _VIGENCIA_BASE["valores"].items()
+}
+
+
+def _eh_gratuito(dia, vigencia):
+    if vigencia["domingo_gratuito"] and dia.weekday() == 6:
+        return True
+    return f"{dia.month:02d}-{dia.day:02d}" in vigencia["feriados_gratuitos"]
 
 
 def normalizar(valor):
@@ -67,7 +77,10 @@ def numero_linha_ferroviaria(etapa):
     return int(m[2])
 
 def operador_publicado(etapa, dia):
-    if not dia or not VERIFICADO <= dia <= REVISAR:
+    if not dia:
+        return {}
+    vigencia = vigencia_em(dia, hoje=datetime.now(SP).date())
+    if not vigencia or not vigencia["verificado_em"] <= dia <= vigencia["revisar_ate"]:
         return {}
     registro = OPERADORES_FERROVIARIOS.get(numero_linha_ferroviaria(etapa))
     return {"operador_publicado":registro[0],"fonte_operador_publicado":registro[1]} if registro else {}
@@ -99,7 +112,11 @@ def referencia_ferroviaria(embarques, tipos, pagamento, perfil, elegivel, horari
         return None
     # A existência da interligação não comprova o acesso pago do passageiro.
     # O cálculo pressupõe permanecer dentro da área paga. Mantém total nulo.
-    if not VERIFICADO <= dia <= REVISAR or not VERIFICADO <= datetime.now(SP).date() <= REVISAR:
+    hoje = datetime.now(SP).date()
+    vigencia = vigencia_em(dia, hoje=hoje)
+    if (not vigencia
+            or not vigencia["verificado_em"] <= dia <= vigencia["revisar_ate"]
+            or not vigencia["verificado_em"] <= hoje <= vigencia["revisar_ate"]):
         return None
     # Evitar deduzir uma nova janela para ônibus após a última linha.
     if indices[-1] != len(tipos)-1 and "onibus" in tipos:
@@ -115,11 +132,14 @@ def referencia_ferroviaria(embarques, tipos, pagamento, perfil, elegivel, horari
 
 
 def calcular_tarifa_real(etapas, pagamento=None, perfil="comum", elegivel=False):
-    def resposta(status, total=None, motivo=None, parcial=None):
+    def resposta(status, total=None, motivo=None, parcial=None,
+                 fonte=FONTE, verificado_em=VERIFICADO.isoformat(), valido_ate=None):
+        tem_total = total is not None and bool(embarques)
         return {"status": status, "total_centavos": total, "parcial_centavos": parcial,
                 "moeda": "BRL", "pagamento": pagamento, "perfil": perfil,
-                "fonte": FONTE if total is not None and embarques else None,
-                "verificado_em": VERIFICADO.isoformat() if total is not None and embarques else None,
+                "fonte": fonte if tem_total else None,
+                "verificado_em": verificado_em if tem_total else None,
+                "valido_ate": valido_ate if status == "confirmada" and tem_total else None,
                 "motivo": motivo}
 
     embarques = [e for e in etapas if e.get("modal") != "WALK"]
@@ -142,14 +162,18 @@ def calcular_tarifa_real(etapas, pagamento=None, perfil="comum", elegivel=False)
                 dia=hs[0].astimezone(SP).date() if validos else None
             except (ValueError,TypeError):
                 dia=None
-            if (dia and VERIFICADO<=dia<=REVISAR and VERIFICADO<=datetime.now(SP).date()<=REVISAR
+            hoje = datetime.now(SP).date()
+            vigencia_mun = vigencia_em(dia, hoje=hoje) if dia else None
+            if (dia and vigencia_mun
+                    and vigencia_mun["verificado_em"] <= dia <= vigencia_mun["revisar_ate"]
+                    and vigencia_mun["verificado_em"] <= hoje <= vigencia_mun["revisar_ate"]
                     and ref["servico"]=="comum" and ref["sem_secao_identificada"]):
-                municipal=0 if dia.weekday()==6 or (dia.month,dia.day) in {(1,1),(1,25),(12,25)} else VALORES["comum"][0]
+                municipal=0 if _eh_gratuito(dia, vigencia_mun) else vigencia_mun["valores"]["comum"]["onibus"]
                 motivo="Referência de pagamentos independentes: TOP no ônibus ARTESP e Bilhete Único no municipal, sem benefício TDI. Não confirma o débito final."
                 return {**resposta("parcial",motivo=motivo),
                         "referencias_artesp":referencias,
                         "referencias_integracao":[{"centavos":ref["centavos"]+municipal,"fonte_url":ref["fonte_url"],
-                            "fontes_adicionais":[FONTE],"condicao":motivo,
+                            "fontes_adicionais":[vigencia_mun["fonte"]],"condicao":motivo,
                             "componentes":[{"descricao":"ARTESP / TOP","centavos":ref["centavos"]},
                                            {"descricao":"SPTrans / Bilhete Único","centavos":municipal}]}]}
         # Uma referência individual não é o total da viagem. Não presumir
@@ -158,8 +182,8 @@ def calcular_tarifa_real(etapas, pagamento=None, perfil="comum", elegivel=False)
                 and perfil == "comum" and referencias[0]["sem_secao_identificada"]
                 and referencias[0]["servico"] == "comum"):
             ref = referencias[0]
-            return {**resposta("confirmada", ref["centavos"], "Tarifa autorizada integral da linha, com TOP comum e início de nova cadeia."),
-                    "fonte": ref["fonte_url"], "verificado_em": ref["verificado_em"],
+            return {**resposta("confirmada", ref["centavos"], "Tarifa autorizada integral da linha, com TOP comum e início de nova cadeia.",
+                               fonte=ref["fonte_url"], verificado_em=ref["verificado_em"], valido_ate=ref["revisar_ate"]),
                     "referencias_artesp": referencias}
         motivo = ("Tarifas integrais de referência disponíveis por linha; pagamento, seção, serviço ou integração não confirmados."
                   if referencias else "Linha ARTESP sem tarifa vigente e identificação verificada.")
@@ -179,38 +203,52 @@ def calcular_tarifa_real(etapas, pagamento=None, perfil="comum", elegivel=False)
             horarios.append(h.astimezone(SP))
         except (ValueError, TypeError):
             return resposta("indisponivel", motivo="Horário de embarque não confirmado.")
+    hoje = datetime.now(SP).date()
     dias = {h.date() for h in horarios}
-    if len(dias) != 1 or any(not INICIO <= d <= REVISAR for d in dias) or datetime.now(SP).date() > REVISAR:
+    if len(dias) != 1:
+        return resposta("indisponivel", motivo="Catálogo fora da janela de revisão ou viagem entre datas.")
+    dia = next(iter(dias))
+    vigencia = vigencia_em(dia, hoje=hoje)
+    if vigencia is None:
         return resposta("indisponivel", motivo="Catálogo fora da janela de revisão ou viagem entre datas.")
     if horarios != sorted(horarios):
         return resposta("indisponivel", motivo="Embarques fora de ordem.")
-    dia = horarios[0].date()
-    gratuito = dia.weekday() == 6 or (dia.month, dia.day) in {(1, 1), (1, 25), (12, 25)}
+    fonte_v = vigencia["fonte"]
+    verificado_v = vigencia["verificado_em"].isoformat()
+    valido_v = vigencia["revisar_ate"].isoformat()
+    valores_v = vigencia["valores"]
+
+    def resp(status, total=None, motivo=None, fonte=fonte_v):
+        return resposta(status, total, motivo, fonte=fonte, verificado_em=verificado_v, valido_ate=valido_v)
+
+    gratuito = _eh_gratuito(dia, vigencia)
     if gratuito and all(t == "onibus" for t in tipos):
-        return resposta("confirmada", 0, "Tarifa zero municipal.")
+        return resp("confirmada", 0, "Tarifa zero municipal.")
     if (tipos.count("trilhos")>1 and pagamento in {"bilhete_unico","top"}
-            and perfil in VALORES and (perfil=="comum" or elegivel)):
+            and perfil in valores_v and (perfil=="comum" or elegivel)):
         ref=referencia_ferroviaria(embarques,tipos,pagamento,perfil,elegivel,horarios,dia,gratuito)
         if ref:
-            return {**resposta("parcial",motivo=ref["condicao"]),"referencias_integracao":[ref]}
+            return {**resp("parcial",motivo=ref["condicao"]),"referencias_integracao":[ref]}
     if gratuito and "onibus" in tipos:
-        if tipos.count("trilhos")==1 and pagamento=="bilhete_unico" and perfil in VALORES and (perfil=="comum" or elegivel):
-            return resposta("confirmada", VALORES[perfil][1], "Ônibus municipais gratuitos; tarifa ferroviária unitária sem desconto de integração.")
-        return resposta("indisponivel", motivo="Integração em dia de gratuidade sem condições comprovadas.")
-    if perfil not in VALORES or (perfil != "comum" and not elegivel):
-        return resposta("indisponivel", motivo="Perfil sem regra ou elegibilidade declarada.")
+        if tipos.count("trilhos")==1 and pagamento=="bilhete_unico" and perfil in valores_v and (perfil=="comum" or elegivel):
+            return resp("confirmada", valores_v[perfil]["trilhos"], "Ônibus municipais gratuitos; tarifa ferroviária unitária sem desconto de integração.")
+        return resp("indisponivel", motivo="Integração em dia de gratuidade sem condições comprovadas.")
+    if perfil not in valores_v or (perfil != "comum" and not elegivel):
+        return resp("indisponivel", motivo="Perfil sem regra ou elegibilidade declarada.")
     if pagamento == "dinheiro" and perfil == "comum" and all(t == "onibus" for t in tipos):
-        return resposta("confirmada", 530 * len(tipos), "Pagamento em dinheiro por embarque.")
+        return resp("confirmada", valores_v["comum"]["onibus"] * len(tipos), "Pagamento em dinheiro por embarque.")
     if pagamento == "top" and perfil in {"comum", "vale_transporte"} and tipos == ["trilhos"]:
-        return {**resposta("confirmada", VALORES[perfil][1], "Tarifa unitária TOP; créditos elegíveis."), "fonte": "https://www.metro.sp.gov.br/sua-viagem/bilhetes-cartoes/"}
+        return resp("confirmada", valores_v[perfil]["trilhos"], "Tarifa unitária TOP; créditos elegíveis.",
+                    fonte="https://www.metro.sp.gov.br/sua-viagem/bilhetes-cartoes/")
     if pagamento not in {"bilhete_unico", "top"}:
-        return resposta("indisponivel", motivo="Forma de pagamento sem regra verificada.")
+        return resp("indisponivel", motivo="Forma de pagamento sem regra verificada.")
     if pagamento == "top" and (perfil not in {"comum", "vale_transporte"} or not all(t == "trilhos" for t in tipos)):
-        return resposta("indisponivel", motivo="TOP não substitui Bilhete Único municipal.")
-    onibus, trilhos, integrada = VALORES[perfil]
+        return resp("indisponivel", motivo="TOP não substitui Bilhete Único municipal.")
+    bloco = valores_v[perfil]
+    onibus, trilhos, integrada = bloco["onibus"], bloco["trilhos"], bloco["integrada"]
     if len(tipos) == 1:
-        return resposta("confirmada", onibus if tipos[0] == "onibus" else trilhos,
-                        "Tarifa unitária; pressupõe crédito vigente e ausência de integração anterior.")
+        return resp("confirmada", onibus if tipos[0] == "onibus" else trilhos,
+                    "Tarifa unitária; pressupõe crédito vigente e ausência de integração anterior.")
     if tipos.count("trilhos") > 1:
         # A igualdade de nome da estação não prova passagem pela área paga.
         # Exibir uma referência condicionada, nunca um total garantido.
@@ -221,23 +259,23 @@ def calcular_tarifa_real(etapas, pagamento=None, perfil="comum", elegivel=False)
             estacao(a.get("para")) == estacao(b.get("de")) in livres
             for a,b in zip(embarques,embarques[1:])):
             motivo = "Tarifa ferroviária única se todas as transferências ocorrerem dentro da área paga das estações identificadas."
-            return {**resposta("parcial", motivo=motivo),
+            return {**resp("parcial", motivo=motivo),
                     "referencias_integracao":[{"centavos":trilhos,"fonte_url":"https://www.metro.sp.gov.br/sua-viagem/bilhetes-cartoes/","condicao":motivo}]}
-        return resposta("indisponivel", motivo="Transferência ferroviária sem confirmação de área paga.")
+        return resp("indisponivel", motivo="Transferência ferroviária sem confirmação de área paga.")
     linhas = [e.get("linha") for e,t in zip(embarques,tipos) if t == "onibus"]
     if any(not l for l in linhas) or len(set(linhas)) != len(linhas):
-        return resposta("indisponivel", motivo="Linhas distintas não comprovadas.")
+        return resp("indisponivel", motivo="Linhas distintas não comprovadas.")
     janela = (horarios[-1] - horarios[0]).total_seconds()
     limite = {"comum": 4, "vale_transporte": 2, "estudante": 4}[perfil]
     if all(t == "onibus" for t in tipos) and len(tipos) <= limite and janela < (7200 if perfil == "estudante" else 10800):
-        return resposta("confirmada", onibus, "Integração municipal dentro da janela.")
+        return resp("confirmada", onibus, "Integração municipal dentro da janela.")
     if perfil == "estudante" and tipos.count("trilhos") == 1 and 1 <= len(linhas) <= 3 and janela < 7200:
-        return resposta("confirmada", integrada, "Integração estudantil dentro da janela de duas horas.")
+        return resp("confirmada", integrada, "Integração estudantil dentro da janela de duas horas.")
     if perfil in {"comum", "vale_transporte"} and tipos.count("trilhos") == 1 :
         limite_bus = 3 if perfil == "comum" else 1
         if len(linhas) <= limite_bus and janela < 10800 and (horarios[tipos.index("trilhos")] - horarios[0]).total_seconds() < 7200:
             # Tarifas especiais de madrugada não são calculadas nesta versão.
             if horarios[tipos.index("trilhos")].hour < 7:
-                return resposta("indisponivel", motivo="Possível tarifa madrugador.")
-            return resposta("confirmada", integrada, "Integração municipal e ferroviária.")
-    return resposta("indisponivel", motivo="Combinação de integrações não homologada.")
+                return resp("indisponivel", motivo="Possível tarifa madrugador.")
+            return resp("confirmada", integrada, "Integração municipal e ferroviária.")
+    return resp("indisponivel", motivo="Combinação de integrações não homologada.")

@@ -17,6 +17,7 @@ from fastapi import HTTPException
 
 from .enderecos_api import _json_http
 from .rotas.tarifas_reais import operador_publicado, SP
+from .rotas.catalogo_tarifario import vigencia_em
 
 TRANSITOUS_URL = "https://api.transitous.org/api/v6/plan"
 MODOS_FERROVIARIOS = {"SUBWAY", "SUBURBAN", "REGIONAL_RAIL", "RAIL", "TRAM", "METRO"}
@@ -180,7 +181,11 @@ PINHEIROS = {
 FONTE_PINHEIROS = "https://trilhos.motiva.com.br/linha-4-amarela/estacoes/pinheiros/"
 
 def _transferencia_pinheiros(legs, i, inicio):
-    if not inicio or not datetime(2026,12,7).date() <= inicio.astimezone(SP).date() <= datetime(2026,12,31).date():
+    if not inicio:
+        return None
+    dia = inicio.astimezone(SP).date()
+    vigencia = vigencia_em(dia)
+    if not vigencia or not vigencia["verificado_em"] <= dia <= vigencia["revisar_ate"]:
         return None
     if i == 0 or i+1 >= len(legs):
         return None
@@ -198,8 +203,8 @@ def _transferencia_pinheiros(legs, i, inicio):
     if (a.get("to") or {}).get("stopId")!=x or (b.get("from") or {}).get("stopId")!=y:
         return None
     return {"estacao":"Pinheiros","status":"conexao_documentada",
-            "fonte_url":FONTE_PINHEIROS,"verificado_em":"2026-12-07",
-            "revisar_ate":"2026-12-31","instrucao":"Siga a sinalização interna para a linha de destino, permanecendo na área paga.",
+            "fonte_url":FONTE_PINHEIROS,"verificado_em":vigencia["verificado_em"].isoformat(),
+            "instrucao":"Siga a sinalização interna para a linha de destino, permanecendo na área paga.",
             "aviso":"Integração gratuita documentada; percurso interno, duração efetiva e acessibilidade não verificados.",
             "stop_id_origem":x,"stop_id_destino":y}
 

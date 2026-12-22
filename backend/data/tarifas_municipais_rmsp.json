@@ -1,0 +1,33 @@
+{
+  "vigencias": [
+    {
+      "inicio": "2026-01-06",
+      "verificado_em": "2026-12-07",
+      "revisar_ate": "2026-12-31",
+      "fonte": "https://www.sptrans.com.br/tarifas",
+      "valores": {
+        "comum": {
+          "onibus": 530,
+          "trilhos": 540,
+          "integrada": 938
+        },
+        "vale_transporte": {
+          "onibus": 582,
+          "trilhos": 592,
+          "integrada": 1132
+        },
+        "estudante": {
+          "onibus": 265,
+          "trilhos": 270,
+          "integrada": 535
+        }
+      },
+      "domingo_gratuito": true,
+      "feriados_gratuitos": [
+        "01-01",
+        "01-25",
+        "12-25"
+      ]
+    }
+  ]
+}
