@@ -2,7 +2,7 @@ import React, { useEffect, useState, useRef } from "react";
 import Pressable from "../components/ControlePressionavel";
 import ControleSelecao from "../components/ControleSelecao";
 import { ActivityIndicator, ScrollView, StyleSheet,
- Text as RNText, TextInput, View, Platform, useWindowDimensions } from "react-native";
+ TextInput, View, Platform, useWindowDimensions } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import * as Location from "expo-location";
 import MapaPreview from "../components/MapaPreview";
@@ -11,17 +11,10 @@ import {router} from "expo-router";
 import HorariosOnibus, {type HorarioOnibus} from "../components/HorariosOnibus";
 import {AssistenteViagem, PlanejamentoEconomico, type EtapaViagem, type AlternativaEconomica} from "../components/ViagemEconomia";
 import {avaliarEtapa,novaEvidencia,gpsValido,type PosicaoGPS} from "../components/gpsViagem";
+import ComparacaoAlternativas, {type CriterioComparacao} from "../components/ComparacaoAlternativas";
+import {cores, fonteInterface, horarioBR, moedaBR as moeda, Text} from "../components/tema";
 
 const API = (process.env.EXPO_PUBLIC_API_URL || "http://127.0.0.1:8000").replace(/\/$/, "");
-
-// Aparência iOS: usa a fonte de sistema (SF Pro em Apple) sem baixar fontes.
-// No Windows, usa Segoe UI; no Android/iOS, mantém a fonte nativa.
-const fonteInterface = Platform.OS === "web"
-  ? "-apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI', Arial, sans-serif"
-  : undefined;
-function Text(props: React.ComponentProps<typeof RNText>) {
-  return <RNText {...props} style={[fonteInterface?{fontFamily:fonteInterface}:null,props.style]} />;
-}
 
 type Icon = React.ComponentProps<typeof Ionicons>["name"];
 type Modal = "todos"|"ferroviario"|"onibus"|"ape";
@@ -40,13 +33,6 @@ const transportes: {id:Modal;nome:string;icone:Icon}[] = [
  {id:"onibus",nome:"Ônibus",icone:"bus-outline"},
  {id:"ape",nome:"A pé",icone:"walk-outline"},
 ];
-const horarioBR=(valor?:string|null)=>{
- if(!valor||!/(Z|[+-]\d\d:\d\d)$/.test(valor))return "não informado";
- const data=new Date(valor);
- if(!Number.isFinite(data.getTime()))return "não informado";
- return data.toLocaleString("pt-BR",{timeZone:"America/Sao_Paulo",day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"});
-};
-const moeda=(centavos:number)=>"R$ "+(centavos/100).toFixed(2).replace(".",",");
 const tarifaConfirmada=(r:Resultado)=>Number.isFinite(r.tarifa_centavos)&&r.tarifa_centavos!>=0&&
  (r.tarifa?.status==="confirmada"||(!r.tarifa&&r.modal==="ape"&&r.tarifa_centavos===0));
 const textoTarifa=(r:Resultado)=>tarifaConfirmada(r)?(r.tarifa_centavos===0?"Gratuito":moeda(r.tarifa_centavos!)):
@@ -250,22 +236,10 @@ export default function Home(){
  const [pagamento,setPagamento]=useState<"dinheiro"|"bilhete_unico"|"top"|"top_bilhete_unico"|null>(null);
  const [perfil,setPerfil]=useState("comum");
  const [elegivel,setElegivel]=useState(false);
- const [filtro,setFiltro]=useState("mais_rapido");
+ const [filtro,setFiltro]=useState<CriterioComparacao>("mais_rapido");
  const alternativas=resultado?.alternativas||[];
- const valorComparacao=(r:Resultado):number|null=>{
-   if(filtro==="mais_economico")return tarifaConfirmada(r)?r.tarifa_centavos:null;
-   if(filtro==="menos_caminhada")return r.caminhada_m??null;
-   if(filtro==="menos_baldeacoes")return r.baldeacoes??null;
-   return r.duracao_segundos??r.tempo_min*60;
- };
  const opcoesEconomicas:AlternativaEconomica[]=(alternativas.length?alternativas:resultado?[resultado]:[]).map((r,i)=>({id:i+1,tempo_min:r.tempo_min,caminhada_m:r.caminhada_m??null,etapas_viagem:etapasParaViagem(r),horarios_onibus:r.horarios_onibus||[],trajeto:r.trajeto,trechos:r.trechos||[],modal:r.modal||modal,custo:{centavos:tarifaConfirmada(r)?r.tarifa_centavos:null,status:r.tarifa?.status||"indisponivel",detalhes:[],pendencias:r.tarifa?.motivo?[r.tarifa.motivo]:[],fontes:r.tarifa?.fonte?[r.tarifa.fonte]:[],data_referencia:r.tarifa?.verificado_em||"",aviso:r.tarifa?.motivo||"Tarifa não confirmada."}}));
  function usarAlternativa(o:AlternativaEconomica){const rota=alternativas[o.id-1];if(rota){setResultado({...rota,alternativas});setAlternativaSelecionada(o.id-1);}setAba("planejar");}
- const ordenadas=[...alternativas].sort((a,b)=>{
-   const x=valorComparacao(a),y=valorComparacao(b);
-   if(x==null)return y==null?0:1;
-   if(y==null)return -1;
-   return x-y;
- });
  const [mostrarLaboratorio,setMostrarLaboratorio]=useState(false);
  const [mostrarDetalhes,setMostrarDetalhes]=useState(false);
 
@@ -502,18 +476,16 @@ export default function Home(){
          <View style={[v.panelHeader,v.resultsHeader]}><Text style={v.resultsTitle}>Trajetos sugeridos</Text><Icone name="options-outline" size={20} color="#667c92"/></View>
          <PainelRolavel mobile={mobile} id="citizen-routes-scroll">
          <View style={v.departure}><Icone name="time-outline" size={15} color="#667c92"/><Text style={v.departureText}>Rota calculada</Text><Text style={v.departureCount}>{resultado?`${alternativas.length||1} itinerário(s)`:"Aguardando busca"}</Text></View>
-         {resultado&&alternativas.length>0&&<View style={{gap:8,marginBottom:12}}>
-           <View style={{flexDirection:"row",flexWrap:"wrap",gap:6}}>
-             {([["mais_rapido","Mais rápido"],["mais_economico","Menor tarifa confirmada"],["menos_caminhada","Menos caminhada"],["menos_baldeacoes","Menos baldeações"]]).map(([id,nome])=><Pressable key={id} accessibilityRole="button" accessibilityState={{selected:filtro===id}} onPress={()=>setFiltro(id)} style={[v.modeItem,filtro===id&&v.modeActive]}><Text style={v.modeText}>{nome}</Text></Pressable>)}
-           </View>
-           {(todasAlternativas?ordenadas:ordenadas.slice(0,3)).map(rota=><Pressable key={alternativas.indexOf(rota)} accessibilityRole="button" accessibilityState={{selected:alternativaSelecionada===alternativas.indexOf(rota)}} onPress={()=>{setResultado({...rota,alternativas});setAlternativaSelecionada(alternativas.indexOf(rota));}} style={{borderWidth:1,borderColor:alternativaSelecionada===alternativas.indexOf(rota)?"#0069d2":"#dbe4ee",backgroundColor:alternativaSelecionada===alternativas.indexOf(rota)?"#eef6ff":"#fff",borderRadius:10,padding:10}}>
-             <Text style={{fontWeight:"700",color:"#1d2633"}}>Alternativa {alternativas.indexOf(rota)+1} · {rota.tempo_min} min</Text>
-             <Text style={{fontSize:12,color:"#526a82"}}>{textoTarifa(rota)} · {rota.caminhada_m==null?"Caminhada não informada":rota.caminhada_m+" m a pé"} · {rota.baldeacoes==null?"Baldeações não informadas":rota.baldeacoes+" baldeação(ões)"}</Text>
-             {(rota.classificacoes||[]).includes(filtro)&&<Text style={{fontSize:11,color:"#0069d2"}}>Melhor neste critério entre opções com dados disponíveis</Text>}
-           </Pressable>)}
-           {ordenadas.length>3&&<Pressable accessibilityRole="button" accessibilityState={{expanded:todasAlternativas}} onPress={()=>setTodasAlternativas(x=>!x)} style={v.detailsToggle}><Text style={v.detailsToggleText}>{todasAlternativas?"Mostrar menos alternativas":"Ver todas as "+ordenadas.length+" alternativas"}</Text></Pressable>}
-           {!ordenadas.some(r=>(r.classificacoes||[]).includes(filtro))&&<Text style={{fontSize:11,color:"#825c24"}}>Não há dados confirmados para comparar este critério.</Text>}
-         </View>}
+         {resultado&&alternativas.length>0&&<ComparacaoAlternativas
+           alternativas={alternativas}
+           selecionada={alternativaSelecionada}
+           filtro={filtro}
+           todasAlternativas={todasAlternativas}
+           onMudarFiltro={setFiltro}
+           onToggleTodas={()=>setTodasAlternativas(x=>!x)}
+           onSelecionar={(rota,indice)=>{setResultado({...rota,alternativas});setAlternativaSelecionada(indice);}}
+           estilosFiltro={{item:v.modeItem,ativo:v.modeActive,texto:v.modeText,toggle:v.detailsToggle,toggleTexto:v.detailsToggleText}}
+         />}
          {resultado?<View style={v.recommended} testID="detalhe-trajeto">
             <Text style={v.recommendedBadge}>{"TRAJETO DISPONÍVEL · "+(resultado.modal==="onibus"?"ÔNIBUS":resultado.modal==="ferroviario"?"METRÔ / TREM":resultado.modal==="todos"?"TRANSPORTE PÚBLICO":"A PÉ")}</Text>
             <View style={v.recommendedTop}><Text style={v.duration}>{resultado.tempo_min} min</Text><Text style={v.fare}>{textoTarifa(resultado)}</Text></View>
