@@ -23,6 +23,7 @@ from .rotas.catalogo_tarifario import vigencia_em
 
 TRANSITOUS_URL = "https://api.transitous.org/api/v6/plan"
 _CACHE_PLANO = CacheTTL(ttl_segundos=30, max_entradas=32)
+MARGEM_FOLGA_SEGUNDOS = 120
 MODOS_FERROVIARIOS = {"SUBWAY", "SUBURBAN", "REGIONAL_RAIL", "RAIL", "TRAM", "METRO"}
 MODOS_ONIBUS = {"BUS"}
 MODOS_A_PE = {"WALK"}
@@ -283,9 +284,41 @@ def detalhes_temporais(etapas):
     for i,j in zip(indices,indices[1:]):
         a,b=etapas[i],etapas[j]
         inicio,fim=fins[i],inicios[j]
-        transferencias.append({"desembarque":a.get("para"),"embarque":b.get("de"),
-                               "linha_anterior":a.get("linha"),"linha_seguinte":b.get("linha"),
-                               "intervalo_segundos":(fim-inicio).total_seconds() if inicio and fim and fim>=inicio else None})
+        intervalo_seg = (fim - inicio).total_seconds() if inicio and fim and fim >= inicio else None
+        caminhadas_trecho = [
+            _numero(e.get("duracao_segundos"))
+            for e in etapas[i + 1 : j]
+            if e.get("modal") == "WALK"
+        ]
+        if not caminhadas_trecho:
+            caminhada_seg = 0
+        elif any(x is None for x in caminhadas_trecho):
+            caminhada_seg = None
+        else:
+            caminhada_seg = sum(caminhadas_trecho)
+        margem_seg = (
+            intervalo_seg - caminhada_seg
+            if intervalo_seg is not None and caminhada_seg is not None
+            else None
+        )
+        if margem_seg is None:
+            situacao = "nao_verificada"
+        elif margem_seg < 0:
+            situacao = "incompativel"
+        elif margem_seg < MARGEM_FOLGA_SEGUNDOS:
+            situacao = "apertada"
+        else:
+            situacao = "compativel"
+        transferencias.append({
+            "desembarque": a.get("para"),
+            "embarque": b.get("de"),
+            "linha_anterior": a.get("linha"),
+            "linha_seguinte": b.get("linha"),
+            "intervalo_segundos": intervalo_seg,
+            "caminhada_segundos": caminhada_seg,
+            "margem_segundos": margem_seg,
+            "situacao": situacao,
+        })
     return {"partida":etapas[0].get("embarque"),"chegada":etapas[-1].get("desembarque"),
             "espera_segundos":sum(intervalos) if all(x is not None for x in intervalos) and all(inicios) and all(fins) else None,
             "caminhada_segundos":sum(caminhada) if all(_numero(x) is not None for x in caminhada) else None,
