@@ -5,26 +5,36 @@ import json
 from pathlib import Path
 from zoneinfo import ZoneInfo
 from backend.src.coleta_acessibilidade import criar_modelo_coleta, avaliar_coleta
+from backend.src.coleta_do_trajeto import criar_coleta_do_trajeto
 
 
 def main():
     parser = argparse.ArgumentParser(description='Coleta de evidências pendentes, sem aprovação automática.')
-    parser.add_argument('--validar', type=Path, help='Arquivo JSON preenchido para triagem somente de leitura.')
+    origem = parser.add_mutually_exclusive_group()
+    origem.add_argument('--trajeto', type=Path, help='Exportação do aplicativo para preparar rascunhos por etapa.')
+    origem.add_argument('--validar', type=Path, help='Arquivo JSON preenchido para triagem somente de leitura.')
     parser.add_argument('--data', type=date.fromisoformat, help='Data da triagem AAAA-MM-DD. Padrão: hoje em São Paulo.')
     args = parser.parse_args()
     agora = datetime.now(ZoneInfo('America/Sao_Paulo'))
     try:
+        if args.trajeto and args.trajeto.stat().st_size > 10_000_000:
+            raise ValueError('Exportação maior que o limite de 10 MB.')
         if args.validar:
             documento = json.loads(args.validar.read_text(encoding='utf-8-sig'))
             print(json.dumps(avaliar_coleta(documento, args.data or agora.date()), ensure_ascii=False, indent=2))
         else:
+            modelo = criar_coleta_do_trajeto(json.loads(args.trajeto.read_text(encoding='utf-8-sig'))) if args.trajeto else criar_modelo_coleta()
             pasta = Path.home() / 'Downloads' / 'rotaviva_coleta'
             pasta.mkdir(parents=True, exist_ok=True)
             caminho = pasta / ('coleta_' + agora.strftime('%Y%m%d_%H%M%S_%f') + '.json')
             with caminho.open('x', encoding='utf-8') as arquivo:
-                json.dump(criar_modelo_coleta(), arquivo, ensure_ascii=False, indent=2)
+                json.dump(modelo, arquivo, ensure_ascii=False, indent=2)
                 arquivo.write('\n')
-            print('Formulário vazio salvo em:', caminho)
+            print('Formulário de coleta salvo em:', caminho)
+            if args.trajeto:
+                print('Rascunhos preparados:', len(modelo['registros']))
+                for pendencia in modelo['pendencias_planejamento']:
+                    print('PENDENTE:', pendencia)
             print('Preencha somente informações observadas/documentadas. Não invente datas ou condições.')
             print('Cadastro pendente: não autoriza recomendar rotas acessíveis.')
             print('Para conferir o preenchimento:')

@@ -623,3 +623,12 @@ Fontes consultadas em 18/12/2026: https://www.metro.sp.gov.br/sua-viagem/bilhete
 - Photon limitado à região atendida e ampliado para 40 candidatos; até 20 sugestões ordenadas, oito inicialmente visíveis e botão para mostrar mais. Nome e localidade explícita preservados; falha da busca geral gera aviso de cobertura parcial.
 - Consultas reais confirmaram o Shopping Cidade São Paulo na Avenida Paulista, tanto com o nome completo quanto com “Cidade São Paulo”. Testes verificam manutenção do Hospital Paulista, mistura das fontes, ausência de coordenadas, número, duplicação e localidades.
 - Não há promessa de base completa. Escala depende de provedor/índice geral sustentável e atualizado, além do CNES. Detalhes e referências em `docs/busca_enderecos_fontes.md`.
+
+
+### 21/12/2026 — Rascunhos de coleta gerados do trajeto exportado
+
+- Implementada a conversão TRAJETO_PARA_AVALIACAO 1.0 → COLETA_PENDENTE, via `python preparar_coleta_acessibilidade.py --trajeto arquivo.json`.
+- Caminhadas geram rascunho próprio; transporte separa embarque, condições da viagem e desembarque. IDs, geometria e horários do provedor são preservados como contexto de planejamento, sem se tornarem evidências.
+- Referências T1/T2 são locais à exportação. IDs de trecho/evidência, condição observada, datas, fonte e validade não são inventados; associação continua sujeita a revisão.
+- Validação de estrutura, ordem e valores das coordenadas, limites de tamanho/etapas e contagens. Ausência de geometria, IDs, contagens e segmentos do provedor é explicitamente relatada.
+- Testes usam dados fictícios, verificam cópia sem mutação, campos pendentes, modalidades, metadados ausentes, rejeições e criação sem sobrescrita. Não conecta os rascunhos ao roteamento nem libera rotas reais.
