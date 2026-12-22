@@ -12,6 +12,8 @@ import HorariosOnibus, {type HorarioOnibus} from "../components/HorariosOnibus";
 import {AssistenteViagem, PlanejamentoEconomico, type EtapaViagem, type AlternativaEconomica} from "../components/ViagemEconomia";
 import {avaliarEtapa,novaEvidencia,gpsValido,type PosicaoGPS} from "../components/gpsViagem";
 import ComparacaoAlternativas, {type CriterioComparacao} from "../components/ComparacaoAlternativas";
+import SeletorPartida, {resolverPartida, type DiaPartida, type ModoPartida} from "../components/SeletorPartida";
+import Baldeacoes, {type TransferenciaDetalhe} from "../components/Baldeacoes";
 import {cores, fonteInterface, horarioBR, moedaBR as moeda, Text} from "../components/tema";
 
 const API = (process.env.EXPO_PUBLIC_API_URL || "http://127.0.0.1:8000").replace(/\/$/, "");
@@ -22,7 +24,7 @@ type Endereco = {nome:string;lat:number;lon:number;fonte:string};
 type Trecho = {modal:string;linha?:string|null;cor_linha?:string|null;paradas?:{nome:string;lat:number;lon:number}[];destino_linha?:string|null;de:string;para:string;tempo_min:number;trajeto:number[][]};
 type TransferenciaInterna = {estacao:string;status:string;fonte_url:string;instrucao:string;aviso:string};
 type Etapa = {inicio_geo?:{lat:number;lon:number}|null;fim_geo?:{lat:number;lon:number}|null} & Omit<Trecho,"tempo_min"|"de"|"para"> & {tempo_min:number|null;de:string|null;para:string|null;operador?:string|null;operador_publicado?:string|null;fonte_operador_publicado?:string|null;embarque?:string|null;desembarque?:string|null;horario_tipo?:string;geometria_disponivel?:boolean;transferencia_interna?:TransferenciaInterna};
-type Resultado = {horarios_onibus?:HorarioOnibus[];tipo:string;fonte:string;tempo_min:number;distancia_m:number|null;tarifa_centavos:number|null;seguranca:{status:string};trajeto:number[][];trechos?:Trecho[];etapas?:Etapa[];alternativas?:Resultado[];geometria_completa?:boolean;lacunas_geometria?:{etapa:number;de:string|null;para:string|null;modal:string;transferencia_interna?:TransferenciaInterna|null}[];duracao_segundos?:number;partida?:string|null;chegada?:string|null;espera_segundos?:number|null;caminhada_segundos?:number|null;transferencias?:{desembarque:string|null;embarque:string|null;linha_anterior:string|null;linha_seguinte:string|null;intervalo_segundos:number|null}[];baldeacoes?:number|null;classificacoes?:string[];tarifa?:{status:string;motivo?:string|null;fonte?:string|null;verificado_em?:string|null;referencias_integracao?:{centavos:number;fonte_url:string;condicao:string;fontes_adicionais?:string[];componentes?:{descricao:string;centavos:number}[]}[];referencias_artesp?:{linha:string;centavos:number;empresa:string;fonte_url:string;secoes_centavos?:number[]}[]};aviso:string;modal?:string;caminhada_m?:number|null;caminhada_longa?:boolean;acessibilidade?:{status:string;aviso:string;solicitou_sem_degraus?:boolean}};
+type Resultado = {horarios_onibus?:HorarioOnibus[];tipo:string;fonte:string;tempo_min:number;distancia_m:number|null;tarifa_centavos:number|null;seguranca:{status:string};trajeto:number[][];trechos?:Trecho[];etapas?:Etapa[];alternativas?:Resultado[];geometria_completa?:boolean;lacunas_geometria?:{etapa:number;de:string|null;para:string|null;modal:string;transferencia_interna?:TransferenciaInterna|null}[];duracao_segundos?:number;partida?:string|null;chegada?:string|null;espera_segundos?:number|null;caminhada_segundos?:number|null;transferencias?:TransferenciaDetalhe[];baldeacoes?:number|null;classificacoes?:string[];tarifa?:{status:string;motivo?:string|null;fonte?:string|null;verificado_em?:string|null;valido_ate?:string|null;referencias_integracao?:{centavos:number;fonte_url:string;condicao:string;fontes_adicionais?:string[];componentes?:{descricao:string;centavos:number}[]}[];referencias_artesp?:{linha:string;centavos:number;empresa:string;fonte_url:string;secoes_centavos?:number[]}[]};aviso:string;modal?:string;caminhada_m?:number|null;caminhada_longa?:boolean;acessibilidade?:{status:string;aviso:string;solicitou_sem_degraus?:boolean}};
 type Consulta = {tema_contexto?:string|null;resposta:string;origem_resposta:string;fontes:{referencia:string;data_verificacao:string}[];sugestoes:string[];aviso:string|null;rota:Resultado|null};
 type RotaDemo = {ordem:number;tempo_total_min:number;espera_min:number;caminhada_m:number;baldeacoes:number;saida:string;chegada:string;custo:{centavos:number|null;confirmado:boolean};seguranca:{status:string};acessibilidade:string;trechos:{tipo:string;modal:string|null;linha:string|null}[]};
 type RespostaDemo = {modo:string;origem_dados:string;cenario:string;partida_exemplo:string;aviso:string;resultado:{rotas:RotaDemo[];erro?:{mensagem:string}|null}};
@@ -33,6 +35,11 @@ const transportes: {id:Modal;nome:string;icone:Icon}[] = [
  {id:"onibus",nome:"Ônibus",icone:"bus-outline"},
  {id:"ape",nome:"A pé",icone:"walk-outline"},
 ];
+const dataISOBR=(valor?:string|null)=>{
+ if(!valor)return "não informado";
+ const m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(valor.trim());
+ return m?`${m[3]}/${m[2]}/${m[1]}`:"não informado";
+};
 const tarifaConfirmada=(r:Resultado)=>Number.isFinite(r.tarifa_centavos)&&r.tarifa_centavos!>=0&&
  (r.tarifa?.status==="confirmada"||(!r.tarifa&&r.modal==="ape"&&r.tarifa_centavos===0));
 const textoTarifa=(r:Resultado)=>tarifaConfirmada(r)?(r.tarifa_centavos===0?"Gratuito":moeda(r.tarifa_centavos!)):
@@ -236,6 +243,9 @@ export default function Home(){
  const [pagamento,setPagamento]=useState<"dinheiro"|"bilhete_unico"|"top"|"top_bilhete_unico"|null>(null);
  const [perfil,setPerfil]=useState("comum");
  const [elegivel,setElegivel]=useState(false);
+ const [modoPartida,setModoPartida]=useState<ModoPartida>("agora");
+ const [diaPartida,setDiaPartida]=useState<DiaPartida>("hoje");
+ const [horaPartida,setHoraPartida]=useState("");
  const [filtro,setFiltro]=useState<CriterioComparacao>("mais_rapido");
  const alternativas=resultado?.alternativas||[];
  const opcoesEconomicas:AlternativaEconomica[]=(alternativas.length?alternativas:resultado?[resultado]:[]).map((r,i)=>({id:i+1,tempo_min:r.tempo_min,caminhada_m:r.caminhada_m??null,etapas_viagem:etapasParaViagem(r),horarios_onibus:r.horarios_onibus||[],trajeto:r.trajeto,trechos:r.trechos||[],modal:r.modal||modal,custo:{centavos:tarifaConfirmada(r)?r.tarifa_centavos:null,status:r.tarifa?.status||"indisponivel",detalhes:[],pendencias:r.tarifa?.motivo?[r.tarifa.motivo]:[],fontes:r.tarifa?.fonte?[r.tarifa.fonte]:[],data_referencia:r.tarifa?.verificado_em||"",aviso:r.tarifa?.motivo||"Tarifa não confirmada."}}));
@@ -272,6 +282,8 @@ export default function Home(){
  async function planejar(){
    invalidarRota();
    if(!origemGeo || !destinoGeo){setErro("Selecione um endereço sugerido nos dois campos para calcular a rota.");return;}
+   const partidaRes=resolverPartida(modoPartida,diaPartida,horaPartida);
+   if(!partidaRes.ok){setErro(partidaRes.erro);return;}
    const controller=new AbortController();
    requisicao.current=controller;
    const versao=versaoRota.current;
@@ -281,6 +293,7 @@ export default function Home(){
        origem:{lat:origemGeo.lat,lon:origemGeo.lon},destino:{lat:destinoGeo.lat,lon:destinoGeo.lon},modal,
        evitar_escadas:evitarEscadas,priorizar_menos_caminhada:menosCaminhada,
        pagamento,perfil_tarifario:perfil,elegibilidade_declarada:elegivel,
+       ...(partidaRes.partida?{partida:partidaRes.partida}:{}),
      })});
      const data=await r.json().catch(()=>({}));
      if(!r.ok)throw new Error(typeof data.detail==="string"?data.detail:"Serviço de rotas indisponível.");
@@ -420,6 +433,16 @@ export default function Home(){
                </Pressable>
              </View>
            </View>
+           <SeletorPartida
+             modo={modoPartida}
+             dia={diaPartida}
+             hora={horaPartida}
+             desabilitado={carregando}
+             onMudarModo={setModoPartida}
+             onMudarDia={setDiaPartida}
+             onMudarHora={setHoraPartida}
+             onInvalidarRota={invalidarRota}
+           />
            <View style={{marginTop:15,gap:9}}>
              <Text style={{fontSize:12,fontWeight:"600",color:"#445b74"}}>Preferências de mobilidade</Text>
              <ControleSelecao onPress={()=>{setMenosCaminhada(x=>!x);invalidarRota();}} accessibilityRole="checkbox" accessibilityState={{checked:menosCaminhada}} style={{flexDirection:"row",alignItems:"center",gap:9,minHeight:35}}>
@@ -494,9 +517,10 @@ export default function Home(){
             {resultado.tarifa?.referencias_artesp?.map((ref,i)=><View key={i} style={{marginTop:8,padding:8,backgroundColor:"#EDF5FC",borderRadius:8}}><Text style={{fontSize:12,color:"#234C77",fontWeight:"600"}}>ARTESP {ref.linha} · Tarifa integral R$ {(ref.centavos/100).toFixed(2).replace(".",",")}</Text><Text style={{fontSize:11,color:"#526a82"}}>{ref.empresa} · Referência individual, não representa o total da viagem.{ref.secoes_centavos?.length?" Há tarifas por seção.":""}</Text><Text selectable style={{fontSize:10,color:"#526a82"}}>{ref.fonte_url}</Text></View>)}
             {resultado.tarifa?.referencias_integracao?.map((ref,i)=><View testID="referencia-integracao" key={i} style={{marginTop:8,padding:8,backgroundColor:"#EDF5FC",borderRadius:8}}><Text style={{fontSize:12,color:"#234C77",fontWeight:"600"}}>{resultado.tarifa?.status==="confirmada"?"Integração":"Valor de referência"} · R$ {(ref.centavos/100).toFixed(2).replace(".",",")}</Text><Text style={{fontSize:11,color:"#526a82"}}>{ref.condicao}</Text>{ref.componentes?.map((c,j)=><Text key={j} style={{fontSize:11,color:"#526a82"}}>{c.descricao}: R$ {(c.centavos/100).toFixed(2).replace(".",",")}</Text>)}<Text selectable style={{fontSize:10,color:"#526a82"}}>{ref.fonte_url}</Text>{ref.fontes_adicionais?.map((f,j)=><Text key={j} selectable style={{fontSize:10,color:"#526a82"}}>{f}</Text>)}</View>)}
             {!!resultado.tarifa?.motivo&&<Text style={v.routeDisclaimer}>{resultado.tarifa.motivo}{resultado.tarifa.fonte?" · Fonte: "+resultado.tarifa.fonte:""}</Text>}
+            {!!resultado.tarifa?.valido_ate&&<Text style={v.routeDisclaimer}>Tarifa verificada em {dataISOBR(resultado.tarifa.verificado_em)} · revisão até {dataISOBR(resultado.tarifa.valido_ate)}</Text>}
             <Text style={v.routeDisclaimer}>Partida: {horarioBR(resultado.partida)} · Chegada: {horarioBR(resultado.chegada)}</Text>
             <Text style={v.routeDisclaimer}>Espera entre etapas: {resultado.espera_segundos==null?"não informada":Math.round(resultado.espera_segundos/60)+" min"} · Caminhada: {resultado.caminhada_segundos==null?"duração não informada":Math.round(resultado.caminhada_segundos/60)+" min"}</Text>
-            {resultado.transferencias?.map((t,i)=><Text key={i} style={v.routeDisclaimer}>Baldeação {i+1}: {t.linha_anterior||"linha não informada"} → {t.linha_seguinte||"linha não informada"} · {t.desembarque||"desembarque não informado"} → {t.embarque||"embarque não informado"} · {t.intervalo_segundos==null?"intervalo desconhecido":Math.round(t.intervalo_segundos/60)+" min (inclui caminhada)"}</Text>)}
+            <Baldeacoes transferencias={resultado.transferencias} />
             <Pressable onPress={()=>setAba("viagem")} style={v.detailsToggle}><Text style={v.detailsToggleText}>Iniciar acompanhamento da viagem</Text></Pressable>
             <Pressable onPress={()=>setAba("economia")} style={v.detailsToggle}><Text style={v.detailsToggleText}>Comparar opções e custos</Text></Pressable>
             {!!resultado.horarios_onibus?.length&&<Pressable onPress={()=>setAba("horarios")} style={v.detailsToggle}><Text style={v.detailsToggleText}>Ver horários dos ônibus</Text></Pressable>}
