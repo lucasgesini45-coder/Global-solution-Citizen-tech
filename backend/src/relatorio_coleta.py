@@ -87,6 +87,27 @@ Anotações no papel precisam ser transcritas para o JSON e validadas novamente.
                               ('aviso_provedor', 'Aviso do provedor')]:
             partes.append('<dt>' + rotulo + '</dt><dd>' + _texto(contexto.get(campo)) + '</dd>')
         partes.append('</dl><p>T1, T2 etc. são referências locais desta exportação, não identificadores estáveis nem associações aprovadas.</p>')
+        selecao = contexto.get('selecao_usuario') or {}
+        if not isinstance(selecao, dict):
+            raise ValueError('selecao_usuario deve ser um objeto.')
+        partes.append('<h3>Endereços selecionados na consulta</h3><p>Contexto informado no aplicativo. Não confirma a porta exata ou passagem sem degraus.</p><dl>')
+        for extremo, rotulo in [('origem', 'Origem'), ('destino', 'Destino')]:
+            ponto = selecao.get(extremo) or {}
+            if not isinstance(ponto, dict):
+                raise ValueError('Ponto selecionado deve ser um objeto.')
+            partes.append('<dt>' + rotulo + '</dt><dd>' + _texto(ponto.get('nome')) + '</dd>')
+            for campo in ('fonte', 'aviso_numero', 'aviso_localizacao'):
+                if ponto.get(campo):
+                    partes.append('<dt>' + _texto(campo.replace('_', ' ')) + '</dt><dd>' + _texto(ponto[campo]) + '</dd>')
+            acesso = ponto.get('acesso_documentado') or {}
+            if not isinstance(acesso, dict):
+                raise ValueError('Acesso selecionado deve ser um objeto.')
+            for campo in ('nome', 'endereco', 'detalhe', 'fonte', 'aviso'):
+                if acesso.get(campo):
+                    partes.append('<dt>Acesso selecionado — ' + campo + '</dt><dd>' + _texto(acesso[campo]) + '</dd>')
+            if ponto.get('entrada_mapa') is True:
+                partes.append('<dd>Entrada selecionada no mapa; abertura e acessibilidade não verificadas.</dd>')
+        partes.append('</dl>')
     if pendencias:
         partes.append('<h2>Pendências do planejamento</h2><ul>' + pendencias + '</ul>')
     if limitacoes:

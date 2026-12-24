@@ -9,7 +9,7 @@ import { textoTrocas } from "../utils/trocasTrajeto";
 import { compararRotas } from "../utils/compararRotas";
 import { comNumero, textoNormalizado } from "../utils/enderecoNumero";
 import { nomeModal, nomeLocal, textoCaminhada } from "../utils/textosTrajeto";
-import { prepararExportacao, baixarTrajeto } from "../utils/exportarTrajeto";
+import { prepararExportacao, baixarTrajeto, ContextoSelecao } from "../utils/exportarTrajeto";
 
 const API = (process.env.EXPO_PUBLIC_API_URL || "http://127.0.0.1:8000").replace(/\/$/, "");
 
@@ -233,12 +233,13 @@ export default function Home(){
  const resultado=alternativas[indiceRota]||null;
  const comparacao=compararRotas(alternativas);
  const [recebidoEm,setRecebidoEm]=useState<string|null>(null);
+ const [contextoResultado,setContextoResultado]=useState<ContextoSelecao|null>(null);
  const [avisoExportacao,setAvisoExportacao]=useState("");
- function setResultado(valor:Resultado|null){guardarRotas(valor);setIndiceRota(0);setRecebidoEm(valor?new Date().toISOString():null);setAvisoExportacao("");}
+ function setResultado(valor:Resultado|null, contexto:ContextoSelecao|null=null){setContextoResultado(valor?contexto:null);guardarRotas(valor);setIndiceRota(0);setRecebidoEm(valor?new Date().toISOString():null);setAvisoExportacao("");}
  function exportarTrajeto(){
    if(!resultado || Platform.OS!=="web")return;
    try{
-     baixarTrajeto(prepararExportacao(resultado,indiceRota+1,recebidoEm));
+     baixarTrajeto(prepararExportacao(resultado,indiceRota+1,recebidoEm,contextoResultado));
      setAvisoExportacao("Download solicitado. Confira o arquivo JSON nos downloads do navegador.");
    }catch{setAvisoExportacao("Não foi possível exportar o trajeto. Tente novamente.");}
  }
@@ -313,7 +314,7 @@ export default function Home(){
      const data=await r.json().catch(()=>({}));
      if(versao!==versaoPreferencias.current)return;
      if(!r.ok)throw new Error(data.detail||"Serviço de rotas indisponível.");
-     setResultado(data);
+     setResultado(data,{origem:origemGeo,destino:destinoGeo});
    }catch(e){if(versao===versaoPreferencias.current)setErro(e instanceof Error?e.message:"Não foi possível calcular a rota.");}
    finally{setCarregando(false);}
  }
@@ -366,7 +367,7 @@ export default function Home(){
        throw new Error(detail);
      }
      if(data.rota && Array.isArray(data.rota.trajeto) && Array.isArray(data.rota.trechos)){
-       setResultado(data.rota);
+       setResultado(data.rota,{origem:origemGeo,destino:destinoGeo});
        setErro("");
      }
      const fontes=(data.fontes||[]).map(f=>f.referencia+(f.data_verificacao?" · "+f.data_verificacao:"")).join(" · ");

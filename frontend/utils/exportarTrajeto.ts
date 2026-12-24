@@ -1,6 +1,29 @@
+export type PontoSelecionado = {
+  nome: string; lat: number; lon: number; fonte: string;
+  numero?: string | null; numero_solicitado?: string | null; numero_confirmado?: boolean;
+  entrada_mapa?: boolean; aviso_numero?: string | null; aviso_localizacao?: string;
+  acesso_documentado?: {id:string;nome:string;endereco:string;detalhe:string;fonte:string;aviso:string};
+};
+export type ContextoSelecao = {origem: PontoSelecionado | null; destino: PontoSelecionado | null};
+
+export function copiarSelecao(contexto: ContextoSelecao | null) {
+  const copiar = (p: PontoSelecionado | null) => p ? {
+    nome:p.nome, lat:p.lat, lon:p.lon, fonte:p.fonte,
+    numero:p.numero ?? null, numero_solicitado:p.numero_solicitado ?? null,
+    numero_confirmado:p.numero_confirmado ?? false, entrada_mapa:p.entrada_mapa ?? false,
+    aviso_numero:p.aviso_numero ?? null, aviso_localizacao:p.aviso_localizacao ?? null,
+    acesso_documentado:p.acesso_documentado ? {
+      id:p.acesso_documentado.id, nome:p.acesso_documentado.nome,
+      endereco:p.acesso_documentado.endereco, detalhe:p.acesso_documentado.detalhe,
+      fonte:p.acesso_documentado.fonte, aviso:p.acesso_documentado.aviso,
+    } : null,
+  } : null;
+  return contexto ? {origem:copiar(contexto.origem), destino:copiar(contexto.destino)} : null;
+}
+
 /** Exportação documental da alternativa exibida; não aprova acessibilidade. */
 export function prepararExportacao<T extends { alternativas?: unknown; aviso_alternativas?: unknown }>(
-  resultado: T, alternativa: number, recebidoEm: string | null,
+  resultado: T, alternativa: number, recebidoEm: string | null, contexto: ContextoSelecao | null = null,
 ) {
   const { alternativas: _alternativas, aviso_alternativas: _aviso, ...rota } = resultado;
   return {
@@ -11,8 +34,10 @@ export function prepararExportacao<T extends { alternativas?: unknown; aviso_alt
     alternativa_selecionada: alternativa,
     uso_operacional_autorizado: false,
     ordem_coordenadas: ['latitude', 'longitude'],
+    contexto_selecao: copiarSelecao(contexto),
     rota,
     limitacoes: [
+      'Endereços e acessos selecionados são contexto da consulta, não confirmação da porta ou de acessibilidade.',
       'Cópia da alternativa exibida. Não é evidência de condição física ou aprovação de acessibilidade.',
       'Datas de exportação e recebimento não são a data da viagem nem a atualização da fonte.',
       'Preserva os campos recebidos; identificadores de parada, operador ou viagem ausentes não são inventados.',

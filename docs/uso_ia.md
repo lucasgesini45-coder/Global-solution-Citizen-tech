@@ -639,3 +639,11 @@ Fontes consultadas em 18/12/2026: https://www.metro.sp.gov.br/sua-viagem/bilhete
 - Relatório reutiliza a triagem documental, preservando pendências, conflitos, validade e o bloqueio operacional. Fontes e datas de planejamento não são apresentadas como observações físicas.
 - HTML independente de internet, sem scripts ou recursos externos; conteúdo da coleta é escapado. Navegação por fichas, textos em português, layout móvel e impressão com espaço para anotações. Não é editor: anotações precisam ser transcritas para o JSON, validadas e o relatório regenerado.
 - Testes com dados fictícios verificam estados, campos faltantes, conflito entre fontes, coleta vazia, preservação de arquivos, conteúdo HTML externo e saídas sem sobrescrita. Não inclui revisão assinada, autorização de revisores ou integração operacional.
+
+
+### 23/12/2026 — Contexto dos endereços e transferências na coleta
+
+- Exportação preserva os pontos selecionados na consulta que produziu o resultado, incluindo somente o acesso escolhido e os avisos; não inclui outras sugestões. Nomes e acessos não se tornam evidência física.
+- Coleta conserva os dados originais do provedor e usa os nomes selecionados nas descrições START/END. Arquivos antigos são aceitos sem inventar os nomes ausentes.
+- Transferências com geometria sem pontos distintos são separadas como TRANSFERENCIA_A_CONFERIR apenas quando os IDs das paradas e dos trechos vizinhos correspondem. Não há aprovação automática ou remoção das etapas.
+- Testes fictícios verificam contexto, cópia sem mutação, ausência de seleção, compatibilidade legada, identificadores divergentes e condições desconhecidas. Relatório apresenta endereços e avisos como planejamento. Arquivo real enviado pelo usuário foi analisado localmente, sem inclusão no repositório.

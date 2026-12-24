@@ -253,6 +253,9 @@ test('exporta apenas a alternativa selecionada com geometria e avisos', async ({
   expect(documento.uso_operacional_autorizado).toBe(false);
   expect(documento.ordem_coordenadas).toEqual(['latitude','longitude']);
   expect(documento.rota).toEqual(alternativa);
+  expect(documento.contexto_selecao.origem.nome).toBe('Origem teste');
+  expect(documento.contexto_selecao.destino.nome).toBe('Destino teste');
+  expect(documento.contexto_selecao.origem.numero_confirmado).toBe(false);
   expect(documento.rota.alternativas).toBeUndefined();
   expect(documento.resposta_recebida_em).toBeTruthy();
   expect(documento).not.toHaveProperty('chat');

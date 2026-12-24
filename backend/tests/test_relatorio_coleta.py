@@ -130,3 +130,18 @@ def test_cli_invalido_nao_gera_relatorio(tmp_path, monkeypatch):
         main()
     assert erro.value.code == 2
     assert not (tmp_path / 'Downloads').exists()
+
+
+def test_relatorio_selecao_e_acesso_nao_sao_evidencia_nem_html_executavel():
+    doc = criar_coleta_do_trajeto(exportacao())
+    doc['contexto_trajeto']['selecao_usuario'] = {
+        'origem': {'nome': '<script>Porta A</script>', 'fonte': 'Fonte fictícia',
+                   'acesso_documentado': {'nome': 'Acesso fictício', 'aviso': 'Porta não confirmada'}},
+        'destino': None}
+    html = gerar_relatorio_coleta(doc, date(2026,12,23))
+    assert '&lt;script&gt;Porta A&lt;/script&gt;' in html
+    assert 'Porta não confirmada' in html
+    assert '<dt>Destino</dt><dd>Não informado</dd>' in html
+    assert 'Não confirma a porta exata' in html
+    assert 'Preenchimento pendente: 4' in html
+    assert not any(t == 'script' for t, _ in Pagina(html).tags)

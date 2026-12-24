@@ -48,3 +48,18 @@ A referência local T1/T2 vincula o rascunho à cópia da etapa em `contexto_tra
 O relatório aponta etapas ausentes, caminhadas sem traçado e IDs de transporte faltantes. Uma exportação parcial não passa a ser uma coleta completa. A validação continua retornando PREENCHIMENTO_PENDENTE, sem autorização operacional, até que haja preenchimento; mesmo um registro preenchido exige revisão humana.
 
 Arquivos precisam seguir o contrato 1.0, declarar latitude/longitude e uso operacional falso, ter até 10 MB e de 1 a 200 etapas. Estruturas e coordenadas inválidas são rejeitadas. Não inclui análise criminal nem avaliação de acessibilidade universal. Mantenha arquivos com percursos reais fora do GitHub.
+
+
+## Endereços selecionados e transferências (23/12/2026)
+
+Novas exportações incluem `contexto_selecao` com os pontos selecionados na consulta aceita: nome, coordenadas, fonte, número e avisos disponíveis, entrada de mapa e somente o acesso documentado escolhido. Não exportam a lista de outras sugestões. Trocar a alternativa preserva o contexto da consulta; limpar o resultado também limpa esse contexto.
+
+O gerador mantém os nomes `START`/`END` e demais dados originais em `dados_exportados`. Nas descrições das fichas, usa os nomes selecionados quando disponíveis e exibe os avisos do acesso no relatório. Isso não certifica que o ponto corresponde à porta nem valida acessibilidade. Arquivos antigos continuam aceitos, com origem/destino explicitamente pendentes; não é possível recuperar do JSON antigo nomes que não foram exportados. Para preservar esses dados, recalcule no aplicativo atualizado e exporte novamente.
+
+Uma etapa WALK interna sem pontos distintos vira `TRANSFERENCIA_A_CONFERIR` somente quando está entre etapas de transporte e os quatro identificadores coincidem: destino do veículo anterior, origem e destino da transferência, origem do próximo veículo. Nomes iguais não bastam. A ficha continua com condição DESCONHECIDA e exige conferência da ligação física, sem inferir ausência de degraus ou de caminhada.
+
+Testes unitários da exportação (sem navegador):
+
+```bash
+node --test frontend/tests/unit/exportarTrajeto.test.cjs
+```
