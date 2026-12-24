@@ -1,6 +1,6 @@
 # Coleta de evidências de passagem sem degraus
 
-Atualização: 04/12/2026. Frente de acessibilidade e segurança de Raphael.
+Atualização: 23/12/2026. Frente de acessibilidade e segurança de Raphael.
 
 ## Objetivo
 
@@ -15,6 +15,22 @@ python preparar_coleta_acessibilidade.py
 ```
 
 O comando cria um JSON vazio em `Downloads/rotaviva_coleta`, com nome único, e mostra o caminho. Não sobrescreve coletas anteriores. O arquivo contém um registro em branco; nenhum local, condição ou validade é inventado. Abra o arquivo pelo VS Code. Para acrescentar evidências, inclua novos objetos na lista `registros`, com identificadores de evidência diferentes.
+
+### Fichas para ler e imprimir
+
+Cada nova coleta também cria um HTML com o mesmo nome, para abrir no Safari ou em outro navegador. As fichas mostram resumo documental, campos faltantes e dados declarados, com espaço para anotações na impressão. A página é somente de leitura: não salva anotações nem modifica o JSON. Transcreva as evidências documentadas para o JSON e valide novamente.
+
+Para preparar a coleta a partir do trajeto exportado pelo aplicativo, use `--trajeto` conforme [exportar_trajeto_avaliacao.md](exportar_trajeto_avaliacao.md). Cada coleta de trajeto também recebe suas fichas HTML.
+
+Para gerar fichas de uma coleta existente, digite `python preparar_coleta_acessibilidade.py --relatorio ` com um espaço ao final, arraste o JSON da coleta para o terminal e pressione Enter. Deve ser uma **coleta**, não a exportação original da rota. Exemplo de formato:
+
+```bash
+python preparar_coleta_acessibilidade.py --relatorio "/caminho/da/coleta.json"
+```
+
+O comando imprime o caminho do novo HTML em `Downloads/rotaviva_coleta`. Abra-o com duplo clique. No Mac, use **Arquivo → Imprimir** no navegador para imprimir ou salvar em PDF. O JSON original é preservado. Para repetir a triagem com outra data, acrescente `--data AAAA-MM-DD`. O relatório não se atualiza ao editar o JSON: gere-o novamente depois das alterações.
+
+As fichas funcionam sem internet ou servidor. Não usam scripts, fontes externas, imagens remotas ou consulta de referências. Textos externos são escapados antes de aparecer no HTML. A triagem é a mesma de `--validar`, incluindo conflitos e informações vencidas. Nenhuma ficha aprova acessibilidade. Os comandos aceitam arquivos de até 10 MB. Revise a privacidade antes de compartilhar relatórios com locais e evidências.
 
 ## 2. Preencher somente o que estiver documentado
 

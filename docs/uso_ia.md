@@ -632,3 +632,10 @@ Fontes consultadas em 18/12/2026: https://www.metro.sp.gov.br/sua-viagem/bilhete
 - Referências T1/T2 são locais à exportação. IDs de trecho/evidência, condição observada, datas, fonte e validade não são inventados; associação continua sujeita a revisão.
 - Validação de estrutura, ordem e valores das coordenadas, limites de tamanho/etapas e contagens. Ausência de geometria, IDs, contagens e segmentos do provedor é explicitamente relatada.
 - Testes usam dados fictícios, verificam cópia sem mutação, campos pendentes, modalidades, metadados ausentes, rejeições e criação sem sobrescrita. Não conecta os rascunhos ao roteamento nem libera rotas reais.
+
+### 23/12/2026 — Fichas locais para revisão da coleta
+
+- Toda nova coleta recebe fichas HTML de leitura e impressão; `--relatorio coleta.json` também gera fichas de uma coleta existente sem alterar o original. A data é explícita ou usa o dia atual em São Paulo.
+- Relatório reutiliza a triagem documental, preservando pendências, conflitos, validade e o bloqueio operacional. Fontes e datas de planejamento não são apresentadas como observações físicas.
+- HTML independente de internet, sem scripts ou recursos externos; conteúdo da coleta é escapado. Navegação por fichas, textos em português, layout móvel e impressão com espaço para anotações. Não é editor: anotações precisam ser transcritas para o JSON, validadas e o relatório regenerado.
+- Testes com dados fictícios verificam estados, campos faltantes, conflito entre fontes, coleta vazia, preservação de arquivos, conteúdo HTML externo e saídas sem sobrescrita. Não inclui revisão assinada, autorização de revisores ou integração operacional.
